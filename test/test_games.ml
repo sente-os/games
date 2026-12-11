@@ -1,0 +1,430 @@
+module G = Games
+module Message = Guitype.Haiku.Message
+
+let strings = Alcotest.(list string)
+let opt_string = Alcotest.(option string)
+
+let write path text =
+  Out_channel.with_open_bin path (fun oc -> Out_channel.output_string oc text)
+
+let folder () = Filename.temp_dir "games" ""
+
+let console id =
+  match G.Console.of_id id with
+  | Some c -> c
+  | None -> Alcotest.failf "no console %s" id
+
+let consoles () =
+  let id path =
+    Option.map (fun (c : G.Console.t) -> c.id) (G.Console.of_file path)
+  in
+  Alcotest.check opt_string "by extension" (Some "md") (id "/a/Sonic.md");
+  Alcotest.check opt_string "in any case" (Some "gg") (id "Columns.GG");
+  Alcotest.check opt_string "a .bin is the Mega Drive's" (Some "md")
+    (id "x.bin");
+  Alcotest.check opt_string "no console's" None (id "notes.txt");
+  Alcotest.check opt_string "no extension" None (id "README")
+
+let game ?(date = "") ?(title = "") name : G.Game.t =
+  {
+    path = "/" ^ name;
+    kind = Console { console = console "md"; crc = "0" };
+    name;
+    title;
+    developer = "";
+    publisher = "";
+    genre = "";
+    date;
+    description = "";
+  }
+
+let years () =
+  let year date = G.Game.year (game ~date "x") in
+  Alcotest.check opt_string "an ISO date" (Some "1998") (year "1998-09-30");
+  Alcotest.check opt_string "OpenVGDB's" (Some "1993") (year "Jul2, 1993");
+  Alcotest.check opt_string "none" None (year "");
+  Alcotest.check opt_string "too short" None (year "199");
+  Alcotest.check Alcotest.string "the title, or else the name" "Sonic"
+    (G.Game.title (game "Sonic (USA)" ~title:"Sonic"));
+  Alcotest.check Alcotest.string "the name" "Sonic (USA)"
+    (G.Game.title (game "Sonic (USA)"))
+
+let database_text =
+  "MD\t12345678\tSonic (USA)\tSonic\tSega\tSega\tPlatform\t1991\tA \
+   hedgehog.\\nFast.\n\
+   MD\tbad line\n\
+   GG\tABCDEF01\tColumns (World)\tColumns\tSega\tSega\tPuzzle\t1990\t\n"
+
+let database () =
+  let d = G.Database.of_string database_text in
+  let title crc c =
+    Option.map
+      (fun (e : G.Database.entry) -> e.title)
+      (G.Database.find d (console c) ~crc)
+  in
+  Alcotest.check opt_string "found" (Some "Sonic") (title "12345678" "md");
+  Alcotest.check opt_string "by its console" None (title "12345678" "gg");
+  Alcotest.check opt_string "another console's" (Some "Columns")
+    (title "ABCDEF01" "gg");
+  Alcotest.check opt_string "line breaks" (Some "A hedgehog.\nFast.")
+    (Option.map
+       (fun (e : G.Database.entry) -> e.description)
+       (G.Database.find d (console "md") ~crc:"12345678"));
+  Alcotest.check opt_string "a missing file" None
+    (Option.map
+       (fun (e : G.Database.entry) -> e.title)
+       (G.Database.find
+          (G.Database.load "/nonexistent/games.tsv")
+          (console "md") ~crc:"12345678"))
+
+let crc () =
+  Alcotest.check Alcotest.string "the check value" "CBF43926"
+    (G.Library.crc "123456789");
+  Alcotest.check Alcotest.string "nothing" "00000000" (G.Library.crc "")
+
+let identified = function
+  | Ok (g : G.Game.t) -> g
+  | Error e -> Alcotest.failf "not identified: %s" (G.Library.error_to_string e)
+
+let identify () =
+  let dir = folder () in
+  let sonic = Filename.concat dir "sonic.md" in
+  write sonic "123456789";
+  let d =
+    G.Database.of_string
+      "MD\tCBF43926\tSonic (USA)\tSonic\tSega\tSega\tPlatform\t1991\t\n"
+  in
+  let g = identified (G.Library.identify d sonic) in
+  Alcotest.check Alcotest.string "known: its name" "Sonic (USA)" g.name;
+  Alcotest.check Alcotest.string "its title" "Sonic" g.title;
+  let unknown = Filename.concat dir "homebrew.gen" in
+  write unknown "abc";
+  let g = identified (G.Library.identify d unknown) in
+  Alcotest.check Alcotest.string "unknown: its file's name" "homebrew" g.name;
+  let not_a_game path =
+    match G.Library.identify d path with
+    | Error `Not_a_game -> ()
+    | Error (`Game_file m) -> Alcotest.failf "unreadable, not refused: %s" m
+    | Ok _ -> Alcotest.failf "%s taken for a game" path
+  in
+  let empty = Filename.concat dir "empty.sms" in
+  write empty "";
+  let text = Filename.concat dir "notes.txt" in
+  write text "hello";
+  not_a_game empty;
+  not_a_game text;
+  not_a_game (Filename.concat dir "missing.md")
+
+let adopt () =
+  let dir = folder () in
+  let library = Filename.concat dir "Games" in
+  let d = G.Database.of_string "" in
+  let adopted path =
+    match
+      G.Library.adopt ~folder:library (identified (G.Library.identify d path))
+    with
+    | Ok g -> g.path
+    | Error e -> Alcotest.failf "not adopted: %s" (G.Library.error_to_string e)
+  in
+  let first = Filename.concat dir "a.md" in
+  write first "one";
+  let into = Filename.concat library "Mega Drive" in
+  Alcotest.check Alcotest.string "copied into its console's folder"
+    (Filename.concat into "a.md")
+    (adopted first);
+  Alcotest.check Alcotest.string "the same game again: the copy made"
+    (Filename.concat into "a.md")
+    (adopted first);
+  let other = Filename.concat (folder ()) "a.md" in
+  write other "two";
+  Alcotest.check Alcotest.string "another game of that name: a name of its own"
+    (Filename.concat into "a 2.md")
+    (adopted other);
+  Alcotest.check Alcotest.string "a game already there stays"
+    (Filename.concat into "a 2.md")
+    (adopted (Filename.concat into "a 2.md"));
+  Alcotest.check Alcotest.bool "the file it was copied from stays" true
+    (Sys.file_exists first)
+
+let files () =
+  let dir = folder () in
+  let sub = Filename.concat dir "sub" in
+  Sys.mkdir sub 0o755;
+  write (Filename.concat dir "b.md") "";
+  write (Filename.concat sub "a.gg") "";
+  Alcotest.check strings "a folder's files, in its folders too"
+    [ Filename.concat dir "b.md"; Filename.concat sub "a.gg" ]
+    (G.Library.files [ dir ]);
+  Alcotest.check strings "a file"
+    [ Filename.concat dir "b.md" ]
+    (G.Library.files [ Filename.concat dir "b.md" ]);
+  Alcotest.check strings "nothing there" []
+    (G.Library.files [ Filename.concat dir "none" ])
+
+let messages () =
+  let games =
+    [ game "Sonic (USA)" ~title:"Sonic" ~date:"1991"; game "Columns" ]
+  in
+  let back = G.Library.of_message (G.Library.to_message games) in
+  Alcotest.check strings "names"
+    [ "Sonic (USA)"; "Columns" ]
+    (List.map (fun (g : G.Game.t) -> g.name) back);
+  Alcotest.check strings "dates" [ "1991"; "" ]
+    (List.map (fun (g : G.Game.t) -> g.date) back);
+  let unknown : Message.t =
+    [
+      ("game", Message [ ("path", String "/x.n64"); ("system", String "n64") ]);
+      ("frame", Rect (0., 0., 1., 1.));
+    ]
+  in
+  Alcotest.check Alcotest.int "a console Games does not play" 0
+    (List.length (G.Library.of_message unknown))
+
+let catalogue () =
+  Alcotest.check opt_string "pkgman's settings"
+    (Some "https://example.org/arm64")
+    (G.Catalogue.base_url
+       "name=Sente\nbaseurl=https://example.org/arm64\nidentifier=x\n");
+  Alcotest.check opt_string "none" None (G.Catalogue.base_url "name=Sente\n");
+  Alcotest.check strings "an index" [ "julius"; "vcmi" ]
+    (G.Catalogue.index_of_string "julius\n\n../x/y\nvcmi\n");
+  let dir = folder () in
+  write (Filename.concat dir "index") "julius\nbroken\n";
+  Sys.mkdir (Filename.concat dir "julius") 0o755;
+  Sys.mkdir (Filename.concat dir "broken") 0o755;
+  write
+    (Filename.concat dir "julius/info")
+    "package\tjulius\n\
+     program\tgames/julius/Julius\n\
+     signature\tapplication/x-vnd.julius\n\
+     data\tCaesar III\n\
+     window\t--windowed\n\
+     full-screen\t--fullscreen --high\n\
+     title\tCaesar III\n\
+     description\tA city.\\nRome.\n\
+     pictures\tcover.jpg logo.png\n";
+  write (Filename.concat dir "broken/info") "title\tNo program\n";
+  match G.Catalogue.read ~folder:dir ~programs:"/boot/system/data/Games" with
+  | [ ({ kind = Native n; _ } as g) ] ->
+      Alcotest.check Alcotest.string "its title" "Caesar III" (G.Game.title g);
+      Alcotest.check Alcotest.string "its program"
+        "/boot/system/data/Games/games/julius/Julius" n.program;
+      Alcotest.check opt_string "its files" (Some "Caesar III") n.data;
+      Alcotest.check strings "its pictures"
+        [ "cover.jpg"; "logo.png" ]
+        n.pictures;
+      Alcotest.check strings "its options in a window" [ "--windowed" ] n.window;
+      Alcotest.check strings "and in full screen"
+        [ "--fullscreen"; "--high" ]
+        n.full_screen;
+      Alcotest.check Alcotest.string "line breaks" "A city.\nRome."
+        g.description
+  | games -> Alcotest.failf "%d games, not Caesar III alone" (List.length games)
+
+let thumbnails () =
+  Alcotest.check Alcotest.string "libretro's URL"
+    "https://raw.githubusercontent.com/libretro-thumbnails/Sega_-_Mega_Drive_-_Genesis/master/Named_Boxarts/Sonic%20_%20Knuckles%20%28World%29.png"
+    (G.Thumbnail.url (console "md") Boxart ~name:"Sonic & Knuckles (World)");
+  Alcotest.check Alcotest.string "kept by console"
+    "/cache/Snaps/gg/Sonic _ Tails.png"
+    (G.Thumbnail.file ~cache:"/cache" (console "gg") Snap ~name:"Sonic / Tails");
+  let dir = folder () in
+  let empty = Filename.concat dir "none.png" in
+  write empty "";
+  Alcotest.check opt_string "looked for, and there is none" None
+    (G.Thumbnail.picture empty);
+  Alcotest.check opt_string "not fetched yet" None
+    (G.Thumbnail.picture (Filename.concat dir "x.png"))
+
+let players () =
+  Alcotest.check Alcotest.string "one a game"
+    "application/x-vnd.sente-games-player-83242b98"
+    (G.Player.signature
+       "/boot/home/config/non-packaged/data/Games/Games/Mega Drive/Sonic.md");
+  Alcotest.check Alcotest.bool "another for another game" false
+    (String.equal (G.Player.signature "/a.md") (G.Player.signature "/b.md"))
+
+let played () =
+  let date _ = "Dec 9, 2026" in
+  let last = Ptime.of_float_s 1.8e9 in
+  Alcotest.check Alcotest.string "never" ""
+    (G.Played.text ~date ~last:None ~minutes:0);
+  Alcotest.check Alcotest.string "a moment" "Last played Dec 9, 2026"
+    (G.Played.text ~date ~last ~minutes:1);
+  Alcotest.check Alcotest.string "minutes"
+    "Last played Dec 9, 2026, 89 minutes played"
+    (G.Played.text ~date ~last ~minutes:89);
+  Alcotest.check Alcotest.string "hours"
+    "Last played Dec 9, 2026, 1.5 hours played"
+    (G.Played.text ~date ~last ~minutes:90)
+
+(* What needs Haiku's own files is tried in the guest alone. *)
+let only_on_haiku () =
+  if not (Sys.file_exists "/boot/system") then Alcotest.skip ()
+
+let from_cartridge () =
+  only_on_haiku ();
+  let home = folder () in
+  let in_home p = Filename.concat home p in
+  List.iter
+    (fun p -> Sys.mkdir (in_home p) 0o755)
+    [ "settings"; "data"; "cache" ];
+  let folders : G.Cartridge.folders =
+    {
+      settings = in_home "settings";
+      data = in_home "data";
+      cache = in_home "cache";
+    }
+  in
+  List.iter
+    (fun p -> Sys.mkdir (in_home p) 0o755)
+    [
+      "settings/Cartridge";
+      "data/Cartridge";
+      "data/Cartridge/Games";
+      "data/Cartridge/Games/Mega Drive";
+      "cache/Cartridge";
+      "cache/Cartridge/Players";
+      "cache/Cartridge/Covers";
+    ];
+  let rom = in_home "data/Cartridge/Games/Mega Drive/sonic.md" in
+  write rom "123456789";
+  write (in_home "cache/Cartridge/Players/x") "";
+  let sonic = { (game "Sonic (USA)") with path = rom } in
+  let library = in_home "settings/Cartridge/Library" in
+  (match
+     Guitype.Haiku.Message.write library
+       (G.Library.to_message [ sonic ]
+       @ [ ("frame", Rect (10., 20., 810., 620.)) ])
+   with
+  | Ok () -> ()
+  | Error e -> Alcotest.failf "no library: %s" (Guitype.Haiku.error_to_string e));
+  let move () =
+    match
+      G.Cartridge.move folders ~game_type:"application/x-vnd.sente-game"
+    with
+    | Ok () -> ()
+    | Error e ->
+        Alcotest.failf "not moved: %s" (Guitype.Haiku.error_to_string e)
+  in
+  move ();
+  let exists p = Sys.file_exists (in_home p) in
+  Alcotest.check Alcotest.bool "the games moved" true
+    (exists "data/Games/Games/Mega Drive/sonic.md");
+  Alcotest.check Alcotest.bool "the covers kept" true
+    (exists "cache/Games/Covers");
+  Alcotest.check Alcotest.bool "Cartridge's players gone" false
+    (exists "cache/Games/Players");
+  Alcotest.check Alcotest.bool "nothing left of Cartridge" false
+    (exists "settings/Cartridge" || exists "data/Cartridge");
+  let moved_rom = in_home "data/Games/Games/Mega Drive/sonic.md" in
+  (match Guitype.Haiku.Message.read (in_home "settings/Games/Library") with
+  | Ok m ->
+      Alcotest.check strings "the library names them there" [ moved_rom ]
+        (List.map (fun (g : G.Game.t) -> g.path) (G.Library.of_message m))
+  | Error e -> Alcotest.failf "no library: %s" (Guitype.Haiku.error_to_string e));
+  (match Guitype.Haiku.Message.read (in_home "settings/Games settings") with
+  | Ok m -> (
+      match Message.find "main window frame" m with
+      | [ Rect (l, t, _, _) ] ->
+          Alcotest.check
+            Alcotest.(pair (float 0.) (float 0.))
+            "the window's frame" (10., 20.) (l, t)
+      | _ -> Alcotest.fail "no frame")
+  | Error e ->
+      Alcotest.failf "no settings: %s" (Guitype.Haiku.error_to_string e));
+  (match Guitype.Haiku.Attribute.read ~name:"BEOS:TYPE" moved_rom with
+  | Some (String t) ->
+      Alcotest.check Alcotest.string "a game's type"
+        "application/x-vnd.sente-game" t
+  | Some (Int32 _ | Int64 _ | Time _) | None -> Alcotest.fail "no type");
+  Sys.mkdir (in_home "settings/Cartridge") 0o755;
+  move ();
+  Alcotest.check Alcotest.bool "once: a Cartridge folder made since stays" true
+    (exists "settings/Cartridge")
+
+let native ?(window = []) ?(full_screen = []) package : G.Game.t =
+  {
+    (game package) with
+    path = "/catalogue/" ^ package;
+    kind =
+      Native
+        {
+          package;
+          program = "/games/" ^ package;
+          signature = "application/x-vnd." ^ package;
+          data = None;
+          data_check = None;
+          pictures = [];
+          window;
+          full_screen;
+        };
+  }
+
+let display =
+  Alcotest.testable
+    (fun f (d : G.Game_settings.display) ->
+      Format.pp_print_string f
+        (match d with Window -> "window" | Full_screen -> "full screen"))
+    (fun a b ->
+      match (a, b) with
+      | G.Game_settings.Window, G.Game_settings.Window
+      | Full_screen, Full_screen ->
+          true
+      | (Window | Full_screen), _ -> false)
+
+let game_settings () =
+  let module S = G.Game_settings in
+  let sonic = game "Sonic"
+  and julius =
+    native "julius" ~window:[ "--windowed" ] ~full_screen:[ "--fullscreen" ]
+  in
+  Alcotest.check display "a window, unless set" Window (S.display S.empty sonic);
+  let s = S.set (S.set S.empty sonic Full_screen) julius Full_screen in
+  Alcotest.check display "set" Full_screen (S.display s sonic);
+  Alcotest.check display "each game its own" Window
+    (S.display s (game "Columns"));
+  Alcotest.check display "set back" Window
+    (S.display (S.set s sonic Window) sonic);
+  Alcotest.check display
+    "a native game by its package, wherever its catalogue is" Full_screen
+    (S.display s { julius with path = "/elsewhere/julius" });
+  Alcotest.check display "a console game by its file, not its package's name"
+    Window
+    (S.display s (game "julius"));
+  let s = S.of_message (S.to_message s) in
+  Alcotest.check display "kept in its file" Full_screen (S.display s sonic);
+  Alcotest.check display "both kinds" Full_screen (S.display s julius);
+  Alcotest.check display "an empty file" Window
+    (S.display (S.of_message []) sonic);
+  Alcotest.check strings "the player's option" [ "--full-screen" ]
+    (S.options sonic Full_screen);
+  Alcotest.check strings "none in a window" [] (S.options sonic Window);
+  Alcotest.check strings "the engine's own" [ "--fullscreen" ]
+    (S.options julius Full_screen);
+  Alcotest.check strings "in a window too, as an engine may keep full screen"
+    [ "--windowed" ] (S.options julius Window);
+  Alcotest.check strings "none named" []
+    (S.options (native "weather") Full_screen)
+
+let () =
+  Alcotest.run "games"
+    [
+      ( "games",
+        [
+          Alcotest.test_case "consoles" `Quick consoles;
+          Alcotest.test_case "titles and years" `Quick years;
+          Alcotest.test_case "the database" `Quick database;
+          Alcotest.test_case "CRC-32" `Quick crc;
+          Alcotest.test_case "identify" `Quick identify;
+          Alcotest.test_case "adopt" `Quick adopt;
+          Alcotest.test_case "files added" `Quick files;
+          Alcotest.test_case "the library file" `Quick messages;
+          Alcotest.test_case "the catalogue" `Quick catalogue;
+          Alcotest.test_case "thumbnails" `Quick thumbnails;
+          Alcotest.test_case "players" `Quick players;
+          Alcotest.test_case "play time" `Quick played;
+          Alcotest.test_case "each game's settings" `Quick game_settings;
+          Alcotest.test_case "Cartridge's files" `Quick from_cartridge;
+        ] );
+    ]

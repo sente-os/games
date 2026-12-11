@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<!-- Cuts a controller out of its photo on white, for scripts/controllers.sh:
+     ?photo=<file>&crop=x,y,w,h[&mask=x,y,x,y,...][&white=n][&rim=n], in the
+     photo's pixels; white is how light the backdrop is, 232 unless its floor
+     shows; rim, how many pixels of its light the outline has.
+     The white around it goes, so does what the mask covers (another pad
+     behind); a cable fades where the crop cuts it, and the controller casts
+     a shadow on the table it is shown on. Chrome screenshots the page. -->
+<html><head><style>html,body{margin:0;background:transparent}</style></head>
+<body><canvas id="out" width="2000" height="1200"></canvas><script>
+const q = new URLSearchParams(location.search);
+const [cx, cy, cw, ch] = q.get("crop").split(",").map(Number);
+const mask = (q.get("mask") || "").split(",").filter(s => s).map(Number);
+const WHITE = Number(q.get("white") || 232);
+const W = 2000, H = 1200, PAD = 70, FADE = 60;
+const photo = new Image();
+photo.onload = () => {
+  const scale = Math.min((W - 2 * PAD) / cw, (H - 2 * PAD) / ch);
+  const dw = Math.round(cw * scale), dh = Math.round(ch * scale);
+  const dx = Math.round((W - dw) / 2), dy = Math.round((H - dh) / 2);
+  const work = document.createElement("canvas");
+  work.width = W; work.height = H;
+  const g = work.getContext("2d");
+  g.drawImage(photo, cx, cy, cw, ch, dx, dy, dw, dh);
+  if (mask.length) {
+    g.globalCompositeOperation = "destination-out";
+    g.beginPath();
+    for (let i = 0; i < mask.length; i += 2)
+      g.lineTo(dx + (mask[i] - cx) * scale, dy + (mask[i + 1] - cy) * scale);
+    g.fill();
+    g.globalCompositeOperation = "source-over";
+  }
+  const image = g.getImageData(0, 0, W, H), p = image.data;
+  // The background: near-white or empty, reached from the edges.
+  const bg = new Uint8Array(W * H), stack = [];
+  const light = i => p[4 * i + 3] < 10
+    || Math.min(p[4 * i], p[4 * i + 1], p[4 * i + 2]) >= WHITE;
+  for (let x = 0; x < W; x++) stack.push(x, (H - 1) * W + x);
+  for (let y = 0; y < H; y++) stack.push(y * W, y * W + W - 1);
+  while (stack.length) {
+    const i = stack.pop();
+    if (bg[i] || !light(i)) continue;
+    bg[i] = 1;
+    const x = i % W;
+    if (x > 0) stack.push(i - 1);
+    if (x < W - 1) stack.push(i + 1);
+    if (i >= W) stack.push(i - W);
+    if (i < W * (H - 1)) stack.push(i + W);
+  }
+  // The backdrop's light on the outline: trimmed, a pixel at a time.
+  const rim = Number(q.get("rim") || 0);
+  for (let pass = 0; pass < rim; pass++) {
+    const next = bg.slice();
+    for (let i = W; i < W * (H - 1); i++) {
+      if (bg[i] || !(bg[i - 1] || bg[i + 1] || bg[i - W] || bg[i + W])) continue;
+      if (Math.min(p[4 * i], p[4 * i + 1], p[4 * i + 2]) > 150) next[i] = 1;
+    }
+    bg.set(next);
+  }
+  for (let i = 0; i < W * H; i++) {
+    const x = i % W, y = (i - x) / W;
+    let a = bg[i] ? 0 : p[4 * i + 3];
+    // Its edge, half on the white: as transparent as it is light.
+    if (a && (bg[i - 1] || bg[i + 1] || bg[i - W] || bg[i + W])) {
+      const m = Math.min(p[4 * i], p[4 * i + 1], p[4 * i + 2]);
+      a = Math.min(a, Math.max(0, (255 - m) * 2));
+    }
+    // A cable, fading where the crop cuts it.
+    const d = Math.min(x - dx, dx + dw - 1 - x, y - dy, dy + dh - 1 - y);
+    if (d < FADE) a = Math.max(0, Math.round(a * d / FADE));
+    p[4 * i + 3] = a;
+  }
+  g.putImageData(image, 0, 0);
+  const out = document.getElementById("out").getContext("2d");
+  out.shadowColor = "rgba(0, 0, 0, 0.6)";
+  out.shadowBlur = 40;
+  out.shadowOffsetY = 24;
+  out.drawImage(work, 0, 0);
+  document.title = "done";
+};
+photo.src = q.get("photo");
+</script></body></html>

@@ -1,0 +1,3 @@
+The consoles' icons, <system>.png, are OpenEmu's library icons,
+https://github.com/OpenEmu/OpenEmu (OpenEmu/SystemPlugins), unchanged:
+Copyright (c) OpenEmu Team, under OpenEmu's licence (BSD).

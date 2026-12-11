@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+<!-- The table the Controls window's controller lies on: planks of maple,
+     each with its own grain. Made by a script once: edit it as it is. -->
+<defs>
+  <filter id="g0" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.079 0.0033" numOctaves="5" seed="1" result="noise"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.004" numOctaves="1" seed="50" result="wave"/>
+    <feDisplacementMap in="noise" in2="wave" scale="15" xChannelSelector="R" yChannelSelector="G"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.42  0 0 0 0 0.20  0 0 0 0 0.05  4.2 0 0 0 -1.9"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="g1" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.076 0.0032" numOctaves="5" seed="2" result="noise"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.004" numOctaves="1" seed="51" result="wave"/>
+    <feDisplacementMap in="noise" in2="wave" scale="15" xChannelSelector="R" yChannelSelector="G"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.42  0 0 0 0 0.20  0 0 0 0 0.05  4.2 0 0 0 -1.9"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="g10" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.107 0.0054" numOctaves="5" seed="11" result="noise"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.004" numOctaves="1" seed="60" result="wave"/>
+    <feDisplacementMap in="noise" in2="wave" scale="19" xChannelSelector="R" yChannelSelector="G"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.42  0 0 0 0 0.20  0 0 0 0 0.05  4.2 0 0 0 -1.9"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="g11" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.079 0.0046" numOctaves="5" seed="12" result="noise"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.004" numOctaves="1" seed="61" result="wave"/>
+    <feDisplacementMap in="noise" in2="wave" scale="13" xChannelSelector="R" yChannelSelector="G"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.42  0 0 0 0 0.20  0 0 0 0 0.05  4.2 0 0 0 -1.9"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="g20" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.077 0.0033" numOctaves="5" seed="21" result="noise"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.004" numOctaves="1" seed="70" result="wave"/>
+    <feDisplacementMap in="noise" in2="wave" scale="13" xChannelSelector="R" yChannelSelector="G"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.42  0 0 0 0 0.20  0 0 0 0 0.05  4.2 0 0 0 -1.9"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="g21" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.107 0.0055" numOctaves="5" seed="22" result="noise"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.004" numOctaves="1" seed="71" result="wave"/>
+    <feDisplacementMap in="noise" in2="wave" scale="20" xChannelSelector="R" yChannelSelector="G"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.42  0 0 0 0 0.20  0 0 0 0 0.05  4.2 0 0 0 -1.9"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="g30" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.102 0.0036" numOctaves="5" seed="31" result="noise"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.004" numOctaves="1" seed="80" result="wave"/>
+    <feDisplacementMap in="noise" in2="wave" scale="14" xChannelSelector="R" yChannelSelector="G"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.42  0 0 0 0 0.20  0 0 0 0 0.05  4.2 0 0 0 -1.9"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="g31" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.095 0.0052" numOctaves="5" seed="32" result="noise"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.004" numOctaves="1" seed="81" result="wave"/>
+    <feDisplacementMap in="noise" in2="wave" scale="20" xChannelSelector="R" yChannelSelector="G"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.42  0 0 0 0 0.20  0 0 0 0 0.05  4.2 0 0 0 -1.9"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="g40" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.105 0.0033" numOctaves="5" seed="41" result="noise"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.004" numOctaves="1" seed="90" result="wave"/>
+    <feDisplacementMap in="noise" in2="wave" scale="17" xChannelSelector="R" yChannelSelector="G"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.42  0 0 0 0 0.20  0 0 0 0 0.05  4.2 0 0 0 -1.9"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="g41" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.097 0.0045" numOctaves="5" seed="42" result="noise"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.004" numOctaves="1" seed="91" result="wave"/>
+    <feDisplacementMap in="noise" in2="wave" scale="12" xChannelSelector="R" yChannelSelector="G"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.42  0 0 0 0 0.20  0 0 0 0 0.05  4.2 0 0 0 -1.9"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="g50" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.089 0.0033" numOctaves="5" seed="51" result="noise"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.004" numOctaves="1" seed="100" result="wave"/>
+    <feDisplacementMap in="noise" in2="wave" scale="21" xChannelSelector="R" yChannelSelector="G"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.42  0 0 0 0 0.20  0 0 0 0 0.05  4.2 0 0 0 -1.9"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="g51" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.105 0.0046" numOctaves="5" seed="52" result="noise"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.004" numOctaves="1" seed="101" result="wave"/>
+    <feDisplacementMap in="noise" in2="wave" scale="14" xChannelSelector="R" yChannelSelector="G"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.42  0 0 0 0 0.20  0 0 0 0 0.05  4.2 0 0 0 -1.9"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="g60" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.106 0.0047" numOctaves="5" seed="61" result="noise"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.004" numOctaves="1" seed="110" result="wave"/>
+    <feDisplacementMap in="noise" in2="wave" scale="21" xChannelSelector="R" yChannelSelector="G"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.42  0 0 0 0 0.20  0 0 0 0 0.05  4.2 0 0 0 -1.9"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="g61" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.104 0.0045" numOctaves="5" seed="62" result="noise"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.004" numOctaves="1" seed="111" result="wave"/>
+    <feDisplacementMap in="noise" in2="wave" scale="15" xChannelSelector="R" yChannelSelector="G"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.42  0 0 0 0 0.20  0 0 0 0 0.05  4.2 0 0 0 -1.9"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="g70" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.094 0.0043" numOctaves="5" seed="71" result="noise"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.004" numOctaves="1" seed="120" result="wave"/>
+    <feDisplacementMap in="noise" in2="wave" scale="12" xChannelSelector="R" yChannelSelector="G"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.42  0 0 0 0 0.20  0 0 0 0 0.05  4.2 0 0 0 -1.9"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="g71" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.082 0.0054" numOctaves="5" seed="72" result="noise"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.004" numOctaves="1" seed="121" result="wave"/>
+    <feDisplacementMap in="noise" in2="wave" scale="11" xChannelSelector="R" yChannelSelector="G"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.42  0 0 0 0 0.20  0 0 0 0 0.05  4.2 0 0 0 -1.9"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+  <linearGradient id="light" x1="0" y1="0" x2="0.3" y2="1">
+    <stop offset="0" stop-color="#fff" stop-opacity="0.08"/>
+    <stop offset="1" stop-color="#000" stop-opacity="0.15"/>
+  </linearGradient>
+</defs>
+<rect x="0" y="0" width="150" height="260" fill="#e3a54f"/>
+<rect x="0" y="0" width="150" height="260" fill="#000" filter="url(#g0)" opacity="0.65"/>
+<rect x="0" y="260" width="150" height="540" fill="#d99a47"/>
+<rect x="0" y="260" width="150" height="540" fill="#000" filter="url(#g1)" opacity="0.65"/>
+<rect x="150" y="0" width="150" height="610" fill="#d4923e"/>
+<rect x="150" y="0" width="150" height="610" fill="#000" filter="url(#g10)" opacity="0.65"/>
+<rect x="150" y="610" width="150" height="190" fill="#e4a852"/>
+<rect x="150" y="610" width="150" height="190" fill="#000" filter="url(#g11)" opacity="0.65"/>
+<rect x="300" y="0" width="150" height="140" fill="#e8ae5a"/>
+<rect x="300" y="0" width="150" height="140" fill="#000" filter="url(#g20)" opacity="0.65"/>
+<rect x="300" y="140" width="150" height="660" fill="#cf8d3a"/>
+<rect x="300" y="140" width="150" height="660" fill="#000" filter="url(#g21)" opacity="0.65"/>
+<rect x="450" y="0" width="150" height="480" fill="#d99a47"/>
+<rect x="450" y="0" width="150" height="480" fill="#000" filter="url(#g30)" opacity="0.65"/>
+<rect x="450" y="480" width="150" height="320" fill="#e6ab56"/>
+<rect x="450" y="480" width="150" height="320" fill="#000" filter="url(#g31)" opacity="0.65"/>
+<rect x="600" y="0" width="150" height="330" fill="#e4a852"/>
+<rect x="600" y="0" width="150" height="330" fill="#000" filter="url(#g40)" opacity="0.65"/>
+<rect x="600" y="330" width="150" height="470" fill="#d79744"/>
+<rect x="600" y="330" width="150" height="470" fill="#000" filter="url(#g41)" opacity="0.65"/>
+<rect x="750" y="0" width="150" height="700" fill="#cf8d3a"/>
+<rect x="750" y="0" width="150" height="700" fill="#000" filter="url(#g50)" opacity="0.65"/>
+<rect x="750" y="700" width="150" height="100" fill="#e3a54f"/>
+<rect x="750" y="700" width="150" height="100" fill="#000" filter="url(#g51)" opacity="0.65"/>
+<rect x="900" y="0" width="150" height="210" fill="#e6ab56"/>
+<rect x="900" y="0" width="150" height="210" fill="#000" filter="url(#g60)" opacity="0.65"/>
+<rect x="900" y="210" width="150" height="590" fill="#d4923e"/>
+<rect x="900" y="210" width="150" height="590" fill="#000" filter="url(#g61)" opacity="0.65"/>
+<rect x="1050" y="0" width="150" height="540" fill="#d79744"/>
+<rect x="1050" y="0" width="150" height="540" fill="#000" filter="url(#g70)" opacity="0.65"/>
+<rect x="1050" y="540" width="150" height="260" fill="#e8ae5a"/>
+<rect x="1050" y="540" width="150" height="260" fill="#000" filter="url(#g71)" opacity="0.65"/>
+<g stroke="#5e3a18" stroke-opacity="0.6" stroke-width="2">
+  <path d="M150 0V800M300 0V800M450 0V800M600 0V800M750 0V800M900 0V800M1050 0V800"/>
+  <path d="M0 260H150M150 610H300M300 140H450M450 480H600M600 330H750M750 700H900M900 210H1050M1050 540H1200"/>
+</g>
+<rect width="1200" height="800" fill="url(#light)"/>
+</svg>

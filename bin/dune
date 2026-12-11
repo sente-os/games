@@ -1,0 +1,5 @@
+(executable
+ (name main)
+ (libraries games guitype package_kit eio eio.unix eio_main)
+ (preprocess
+  (pps ppx_guitype)))

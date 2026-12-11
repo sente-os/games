@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!-- A controller's picture for the Controls window, from an SVG of it from
+     above: pad.html?svg=<file>&width=<its width>&height=<its height>. It
+     lies on the table with a shadow under it, its cable going up out of the
+     picture, where ControllerView carries it on to the view's top. -->
+<html>
+<body style="margin: 0; background: transparent">
+<div style="position: relative">
+	<div id="cable" style="position: absolute; left: 50%; top: 0; width: 28px;
+		margin-left: -14px; height: 60px; background: linear-gradient(90deg,
+		#1a1a1d, #4a4a50 35%, #2a2a2e 60%, #121214)"></div>
+	<img id="pad" style="position: absolute; left: 0; top: 0;
+		filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45))
+			drop-shadow(0 14px 14px rgba(0, 0, 0, 0.45))">
+</div>
+<script>
+	const query = new URLSearchParams(location.search);
+	pad.src = query.get("svg");
+	pad.width = query.get("width");
+	pad.height = query.get("height");
+</script>
+</body>
+</html>

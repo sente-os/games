@@ -1,0 +1,16 @@
+// The player's signature, which each game's copy changes for one of its
+// own: many run at once, a game each.
+
+resource app_signature "application/x-vnd.sente-games-player";
+
+resource app_flags B_MULTIPLE_LAUNCH;
+
+resource app_version {
+	major  = 0,
+	middle = 4,
+	minor  = 0,
+	variety = B_APPV_DEVELOPMENT,
+	internal = 0,
+	short_info = "Games' player",
+	long_info = "Plays a console game for Games."
+};

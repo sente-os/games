@@ -1,0 +1,21 @@
+// What Tracker and Deskbar read of Games: its signature, the one
+// bin/main.mlx starts with, its version, and the game files
+// it opens, which it writes its type on.
+
+resource app_signature "application/x-vnd.sente-games";
+
+resource app_flags B_SINGLE_LAUNCH;
+
+resource file_types message {
+	"types" = "application/x-vnd.sente-game"
+};
+
+resource app_version {
+	major  = 0,
+	middle = 4,
+	minor  = 0,
+	variety = B_APPV_DEVELOPMENT,
+	internal = 0,
+	short_info = "Games",
+	long_info = "Your console games and Sente's native games, played from their covers."
+};
