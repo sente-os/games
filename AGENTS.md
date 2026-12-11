@@ -24,6 +24,7 @@ They run on any system: what only Haiku has is stubs elsewhere
 games/        what it knows of games: consoles, the library, the catalogue
 package_kit/  Package Kit for OCaml, which installs native games: a copy of
               Bento's, changed there first
+views/        covers, galleries and banners its pages are made of
 bin/          the library's window
 test/         tests
 package/      its package's build and icons; src/, the player
@@ -40,7 +41,8 @@ package/      its package's build and icons; src/, the player
   `Player <system> <path>`, copied under the game's name, as Deskbar names a
   process by its file.
 - A native game's package puts its program in `data/Games/games/<package>`,
-  where Games looks for it, and it shows nowhere else. Its page is read from
+  where Games looks for it, and it shows nowhere else. Games shows it only
+  while the repository has that package or it is installed. Its page is read from
   the repository's `games/`, and it is installed by its page's button.
 - Each ROM carries `Game:` attributes and the type
   `application/x-vnd.sente-game`. BFS indexes no time attribute, so

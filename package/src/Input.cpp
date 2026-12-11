@@ -14,6 +14,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
+
 #include "Systems.h"
 #include "libretro.h"
 
@@ -155,8 +157,7 @@ Input::Poll()
 		return;
 
 	if (fCapturing) {
-		for (auto& buttons : fButtons)
-			buttons = 0;
+		LetGo();
 		if (KeyDown(keys.key_states, kEscape)) {
 			CancelCapture();
 		} else if (!fCapturePad) {
@@ -180,46 +181,94 @@ Input::Poll()
 	// Alt with a key is a shortcut, not the game.
 	bool keyboard = fActive && (keys.modifiers & B_COMMAND_KEY) == 0;
 	if (fSystem == nullptr || !fActive) {
-		for (auto& buttons : fButtons)
-			buttons = 0;
+		LetGo();
 		return;
 	}
 	const Bindings& bindings = BindingsFor(fSystem);
 	for (int player = 0; player < kPlayerCount; player++) {
-		fButtons[player] = (keyboard
-				? KeyboardButtons(bindings, keys.key_states, player) : 0)
-			| PadButtons(bindings, player);
+		uint32 pressed = keyboard
+			? KeyboardButtons(bindings, keys.key_states, player) : 0;
+		fButtons[player] = pressed | PadButtons(bindings, player);
+		fStick[player][0] = StickAxis(bindings, player, pressed, kStickLeft,
+			kStickRight);
+		fStick[player][1] = StickAxis(bindings, player, pressed, kStickUp,
+			kStickDown);
 	}
 }
 
 
-uint16
+void
+Input::LetGo()
+{
+	for (int player = 0; player < kPlayerCount; player++) {
+		fButtons[player] = 0;
+		fStick[player][0] = fStick[player][1] = 0;
+	}
+}
+
+
+// How far a stick is pushed between two of its directions: a key all the way,
+// a game pad's own stick as far as it is.
+int16
+Input::StickAxis(const Bindings& bindings, int player, uint32 keys, int minus,
+	int plus) const
+{
+	const int32 kFar = 32767;
+	int32 pushed = (keys & (1u << plus) ? kFar : 0)
+		- (keys & (1u << minus) ? kFar : 0);
+	BJoystick* pad = fPad[player];
+	if (pad != nullptr) {
+		pushed += Push(*pad, bindings.pads[player][plus])
+			- Push(*pad, bindings.pads[player][minus]);
+	}
+	return (int16)std::clamp(pushed, -kFar, kFar);
+}
+
+
+int32
+Input::Push(BJoystick& pad, const Control& control) const
+{
+	if (control.kind != Control::kPadAxisMinus
+		&& control.kind != Control::kPadAxisPlus)
+		return Pressed(pad, control) ? 32767 : 0;
+	int16 axes[16];
+	if (control.code >= pad.CountAxes() || pad.CountAxes() > 16
+		|| pad.GetAxisValues(axes) != B_OK)
+		return 0;
+	int32 value = axes[control.code];
+	return std::max<int32>(0, control.kind == Control::kPadAxisMinus ? -value : value);
+}
+
+
+uint32
 Input::KeyboardButtons(const Bindings& bindings, const uint8* keyStates,
 	int player) const
 {
-	uint16 buttons = 0;
+	uint32 buttons = 0;
 	for (int i = 0; i < kRetroButtonCount; i++) {
 		const Control& key = bindings.keys[player][i];
 		if (key.kind == Control::kKey && KeyDown(keyStates, key.code))
-			buttons |= 1 << i;
+			buttons |= 1u << i;
 	}
 	return buttons;
 }
 
 
-uint16
+uint32
 Input::PadButtons(const Bindings& bindings, int player) const
 {
 	BJoystick* pad = fPad[player];
 	if (pad == nullptr)
 		return 0;
-	uint16 buttons = 0;
+	uint32 buttons = 0;
 	for (int i = 0; i < kRetroButtonCount; i++) {
 		if (Pressed(*pad, bindings.pads[player][i]))
-			buttons |= 1 << i;
+			buttons |= 1u << i;
 	}
 
-	// The left stick works as the D-pad as well.
+	// The left stick works as the D-pad as well, where the pad has no stick.
+	if (bindings.pads[player][kStickUp].kind != Control::kNone)
+		return buttons;
 	int16 axes[16];
 	if (pad->CountAxes() >= 2 && pad->CountAxes() <= 16
 		&& pad->GetAxisValues(axes) == B_OK) {

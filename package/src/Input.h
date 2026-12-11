@@ -27,7 +27,14 @@ struct Control {
 		{ return kind == other.kind && code == other.code; }
 };
 
-enum { kPlayerCount = 2, kRetroButtonCount = 16 };
+// A pad's buttons by libretro's numbers for its joypad's, and after them its
+// analog stick's directions.
+enum {
+	kJoypadButtonCount = 16,
+	kStickUp = kJoypadButtonCount, kStickDown, kStickLeft, kStickRight,
+	kRetroButtonCount
+};
+enum { kPlayerCount = 2 };
 
 // Sent to the capture's target when a key or pad control was pressed, or
 // the capture was cancelled ("cancelled").
@@ -45,7 +52,10 @@ public:
 	void SetActive(bool active) { fActive = active; }
 	// libretro's joypad buttons, a bit for each, pressed now.
 	uint16 Buttons(unsigned port) const
-		{ return port < kPlayerCount ? fButtons[port].load() : 0; }
+		{ return port < kPlayerCount ? (uint16)fButtons[port].load() : 0; }
+	// The analog stick, from -32767, left or up, to 32767.
+	int16 Stick(unsigned port, bool vertical) const
+		{ return port < kPlayerCount ? fStick[port][vertical].load() : 0; }
 
 	Control KeyFor(const System* system, int player, int retroID);
 	Control PadFor(const System* system, int player, int retroID);
@@ -67,10 +77,14 @@ private:
 
 	static int32 PollThread(void* input);
 	void Poll();
-	uint16 KeyboardButtons(const Bindings& bindings, const uint8* keyStates,
+	uint32 KeyboardButtons(const Bindings& bindings, const uint8* keyStates,
 		int player) const;
-	uint16 PadButtons(const Bindings& bindings, int player) const;
+	uint32 PadButtons(const Bindings& bindings, int player) const;
 	bool Pressed(BJoystick& pad, const Control& control) const;
+	int16 StickAxis(const Bindings& bindings, int player, uint32 keys,
+		int minus, int plus) const;
+	int32 Push(BJoystick& pad, const Control& control) const;
+	void LetGo();
 	void Captured(Control control);
 	Control NewPadPress(BJoystick& pad);
 	void OpenPads();
@@ -83,7 +97,8 @@ private:
 	std::map<BString, Bindings> fBindings;
 	const System* fSystem = nullptr;
 	std::atomic<bool> fActive{false};
-	std::atomic<uint16> fButtons[kPlayerCount] = {};
+	std::atomic<uint32> fButtons[kPlayerCount] = {};
+	std::atomic<int16> fStick[kPlayerCount][2] = {};
 	BJoystick* fPad[kPlayerCount] = {};
 	BString fPadDevice[kPlayerCount];
 	bigtime_t fNextScan = 0;

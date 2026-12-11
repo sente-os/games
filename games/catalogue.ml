@@ -99,6 +99,14 @@ let read ~folder ~programs =
   in
   List.filter_map (game ~folder ~programs) index
 
+let available ~offered games =
+  List.filter
+    (fun (g : Game.t) ->
+      match g.kind with
+      | Native n -> List.mem n.package offered || Sys.file_exists n.program
+      | Console _ -> true)
+    games
+
 let make_folder path =
   match Sys.mkdir path 0o755 with () -> () | exception Sys_error _ -> ()
 

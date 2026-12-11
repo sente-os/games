@@ -20,6 +20,11 @@ val read : folder:string -> programs:string -> Game.t list
     paths of their programs under [programs]; one whose details name no program
     or signature is left out. *)
 
+val available : offered:string list -> Game.t list -> Game.t list
+(** [available ~offered games] is [games] but the native ones that are neither
+    installed nor among [offered], the packages the repository has: its
+    catalogue may tell of a game it has no package of. *)
+
 val fetch :
   url:string -> cache:string -> (unit, [> Guitype.Download.error ]) result
 (** [fetch ~url ~cache] copies the catalogue of the repository at [url] into

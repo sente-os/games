@@ -6,12 +6,14 @@
 
 #include "libretro.h"
 
-// Haiku's key codes: the arrows, Return, Backspace, and A S D, Q W E.
+// Haiku's key codes: the arrows, Return, Backspace, and the letters.
 enum {
 	kKeyUp = 0x57, kKeyDown = 0x62, kKeyLeft = 0x61, kKeyRight = 0x63,
 	kKeyReturn = 0x47, kKeyBackspace = 0x1e,
 	kKeyA = 0x3c, kKeyS = 0x3d, kKeyD = 0x3e,
 	kKeyQ = 0x27, kKeyW = 0x28, kKeyE = 0x29,
+	kKeyT = 0x2b, kKeyF = 0x3f, kKeyG = 0x40, kKeyH = 0x41,
+	kKeyI = 0x2e, kKeyJ = 0x42, kKeyK = 0x43, kKeyL = 0x44,
 };
 
 // A PlayStation 4 controller, its buttons in the order its HID report has
@@ -26,6 +28,7 @@ static const Control kCircle = { Control::kPadButton, 2 };
 static const Control kTriangle = { Control::kPadButton, 3 };
 static const Control kL1 = { Control::kPadButton, 4 };
 static const Control kR1 = { Control::kPadButton, 5 };
+static const Control kL2 = { Control::kPadButton, 6 };
 static const Control kShare = { Control::kPadButton, 8 };
 static const Control kOptions = { Control::kPadButton, 9 };
 
@@ -68,6 +71,52 @@ static const SystemButton kGameGear[] = {
 	{ "2", RETRO_DEVICE_ID_JOYPAD_A, kKeyD, kCircle, 877, 310, 30 },
 };
 
+// The keys and buttons of the Master System's 1 and 2, which lie as these.
+static const SystemButton kNES[] = {
+	DIRECTIONS(177, 261, 57, 30),
+	{ "Select", RETRO_DEVICE_ID_JOYPAD_SELECT, kKeyBackspace, kShare, 403, 303, 36 },
+	{ "Start", RETRO_DEVICE_ID_JOYPAD_START, kKeyReturn, kOptions, 526, 303, 36 },
+	{ "B", RETRO_DEVICE_ID_JOYPAD_B, kKeyS, kCross, 700, 303, 44 },
+	{ "A", RETRO_DEVICE_ID_JOYPAD_A, kKeyD, kCircle, 828, 303, 44 },
+};
+
+// Mupen64Plus reads them so with its "alt-map", which gives each C button a
+// button of libretro's of its own. The stick's are the arrows, and the
+// C buttons the controller's right stick.
+static const SystemButton kNintendo64[] = {
+	{ "Stick up", kStickUp, kKeyUp, { Control::kPadAxisMinus, 1 }, 505, 283, 14 },
+	{ "Stick down", kStickDown, kKeyDown, { Control::kPadAxisPlus, 1 }, 505, 327, 14 },
+	{ "Stick left", kStickLeft, kKeyLeft, { Control::kPadAxisMinus, 0 }, 483, 305, 14 },
+	{ "Stick right", kStickRight, kKeyRight, { Control::kPadAxisPlus, 0 }, 527, 305, 14 },
+	{ "Up", RETRO_DEVICE_ID_JOYPAD_UP, kKeyT, kHatUp, 352, 176, 13 },
+	{ "Down", RETRO_DEVICE_ID_JOYPAD_DOWN, kKeyG, kHatDown, 352, 222, 13 },
+	{ "Left", RETRO_DEVICE_ID_JOYPAD_LEFT, kKeyF, kHatLeft, 329, 199, 13 },
+	{ "Right", RETRO_DEVICE_ID_JOYPAD_RIGHT, kKeyH, kHatRight, 375, 199, 13 },
+	{ "Start", RETRO_DEVICE_ID_JOYPAD_START, kKeyReturn, kOptions, 502, 212, 17 },
+	{ "A", RETRO_DEVICE_ID_JOYPAD_B, kKeyS, kCross, 628, 244, 19 },
+	{ "B", RETRO_DEVICE_ID_JOYPAD_Y, kKeyA, kSquare, 594, 209, 19 },
+	{ "Z", RETRO_DEVICE_ID_JOYPAD_L2, kKeyD, kL2, 500, 399, 18 },
+	{ "L", RETRO_DEVICE_ID_JOYPAD_SELECT, kKeyQ, kL1, 349, 101, 16 },
+	{ "R", RETRO_DEVICE_ID_JOYPAD_R2, kKeyW, kR1, 652, 101, 16 },
+	{ "C up", RETRO_DEVICE_ID_JOYPAD_X, kKeyI, { Control::kPadAxisMinus, 3 }, 663, 154, 14 },
+	{ "C down", RETRO_DEVICE_ID_JOYPAD_A, kKeyK, { Control::kPadAxisPlus, 3 }, 664, 209, 14 },
+	{ "C left", RETRO_DEVICE_ID_JOYPAD_L, kKeyJ, { Control::kPadAxisMinus, 2 }, 636, 182, 14 },
+	{ "C right", RETRO_DEVICE_ID_JOYPAD_R, kKeyL, { Control::kPadAxisPlus, 2 }, 693, 182, 14 },
+};
+
+static const SystemOption kMupenOptions[] = {
+	{ "mupen64plus-alt-map", "True" },
+};
+
+// Angrylion draws as the console's own chip did, on the processor: some
+// seventy frames a second in QEMU, where OpenGL drew four.
+static const SystemOption kMupenChiplessOptions[] = {
+	{ "mupen64plus-rdp-plugin", "angrylion" },
+	{ "mupen64plus-rsp-plugin", "parallel" },
+};
+
+static const char* kMupen64Plus = "mupen64plus_next_libretro.so";
+static const char* kFCEUmm = "fceumm_libretro.so";
 static const char* kGenesisPlusGX = "genesis_plus_gx_libretro.so";
 
 static const System kSystems[] = {
@@ -77,6 +126,10 @@ static const System kSystems[] = {
 		B_COUNT_OF(kMasterSystem) },
 	{ "gg", "Game Gear", kGenesisPlusGX, 0, kGameGear,
 		B_COUNT_OF(kGameGear) },
+	{ "nes", "NES", kFCEUmm, 500, kNES, B_COUNT_OF(kNES) },
+	{ "n64", "Nintendo 64", kMupen64Plus, 0, kNintendo64,
+		B_COUNT_OF(kNintendo64), kMupenOptions, B_COUNT_OF(kMupenOptions),
+		kMupenChiplessOptions, B_COUNT_OF(kMupenChiplessOptions) },
 };
 
 

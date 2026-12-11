@@ -7,6 +7,9 @@
 open Guitype
 module R = Reactive
 module G = Games
+module Banner = Views.Banner
+module Covers = Views.Covers
+module Gallery = Views.Gallery
 
 let signature = "application/x-vnd.sente-games"
 let game_type = "application/x-vnd.sente-game"
@@ -47,6 +50,9 @@ let folders () =
 
 let library_file f = Filename.concat f.settings "Library"
 let game_settings_file f = Filename.concat f.settings "Game settings"
+
+(* Sente's package repository, as pkgman's settings name it. *)
+let repository_name = "Sente"
 let player f = Filename.concat f.data "Player"
 let player_signature = "application/x-vnd.sente-games-player"
 
@@ -287,9 +293,30 @@ let add_games m paths =
   end;
   found
 
+let read_catalogue f ~catalogue ~offered =
+  G.Catalogue.available ~offered
+    (G.Catalogue.read ~folder:catalogue ~programs:f.programs)
+
+(* The packages Sente's repository has for this computer, and no other's: one
+   of the same name elsewhere is not the game Games knows. *)
+let offered () =
+  match Eio_unix.run_in_systhread Package_kit.repositories with
+  | Ok repositories ->
+      List.concat_map
+        (fun (r : Package_kit.repository) ->
+          if String.equal r.name repository_name then
+            List.map (fun (p : Package_kit.package) -> p.name) r.packages
+          else [])
+        repositories
+  | Error e ->
+      prerr_endline
+        ("Games could not read what can be installed: "
+        ^ Package_kit.error_to_string e);
+      []
+
 let reload_native m =
-  R.set m.set_native
-    (G.Catalogue.read ~folder:m.catalogue ~programs:m.folders.programs)
+  let offered = offered () in
+  R.set m.set_native (read_catalogue m.folders ~catalogue:m.catalogue ~offered)
 
 (* A console game: brought to the front if it runs, as each game runs
    once, or else started in a copy of the player of its own. *)
@@ -571,13 +598,19 @@ let fetch_thumbnails m wanted =
   in
   each wanted
 
-(* Where the library is: a console's games or, for none, the native games,
-   and a game's page or none. *)
-type place = { source : G.Console.t option; page : string option }
+type source = All | Console of G.Console.t | Native
+
+let same_source a b =
+  match (a, b) with
+  | All, All | Native, Native -> true
+  | Console a, Console b -> G.Console.equal a b
+  | (All | Console _ | Native), _ -> false
+
+(* Where the library is: the games shown, and a game's page or none. *)
+type place = { source : source; page : string option }
 
 let same_place a b =
-  Option.equal G.Console.equal a.source b.source
-  && Option.equal String.equal a.page b.page
+  same_source a.source b.source && Option.equal String.equal a.page b.page
 
 (* The database parts a game's genres with commas, the catalogue with
    semicolons. *)
@@ -619,6 +652,17 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
     match (console (), R.get game) with
     | Some c, Some g -> thumbnail m c g kind
     | _ -> None
+  in
+  (* What stands in for the pictures of a game that has none. *)
+  let or_else found other =
+    match found with Some _ -> found | None -> other
+  in
+  let data_file name = Filename.concat m.folders.data name in
+  let wallpaper = Some (data_file "background.jpg") in
+  let controller () =
+    Option.map
+      (fun (c : G.Console.t) -> data_file ("controllers/" ^ c.id ^ ".png"))
+      (console ())
   in
   let changing () =
     match (native (), R.get m.changing) with
@@ -679,13 +723,13 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
   <Scroll border=false>
     <Banner
       background=(match native () with
-                 | Some _ -> native_picture "background.jpg"
-                 | None -> console_picture Snap)
+                 | Some _ -> or_else (native_picture "background.jpg") wallpaper
+                 | None -> or_else (console_picture Snap) wallpaper)
       logo=(native_picture "logo.png")
-      cover=(console_picture Boxart)>
+      cover=(or_else (console_picture Boxart) (controller ()))>
       (field G.Game.title)
     </Banner>
-    <Column margin=true>
+    <Column margin=Window_spacing>
       <Row>
         <Button
           enabled=(not (busy ()))
@@ -717,6 +761,11 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
         </Column>
         <Column>
           <Details>
+            <Details.Item name="Console">
+              (Option.fold ~none:""
+                 ~some:(fun (c : G.Console.t) -> c.name)
+                 (console ()))
+            </Details.Item>
             <Details.Item name="Developer">
               (field (fun g -> g.developer))
             </Details.Item>
@@ -759,28 +808,7 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
   </Scroll>
 
 let games m =
-  (* The console first shown: the first with games. *)
-  let place, set_place =
-    R.create_signal
-      {
-        source =
-          (let first = List.nth_opt G.Console.all 0 in
-           match
-             List.find_opt
-               (fun (c : G.Console.t) ->
-                 List.exists
-                   (fun (g : G.Game.t) ->
-                     match g.kind with
-                     | Console { console; _ } -> G.Console.equal console c
-                     | Native _ -> false)
-                   (R.get m.library))
-               G.Console.all
-           with
-           | Some c -> Some c
-           | None -> first);
-        page = None;
-      }
-  in
+  let place, set_place = R.create_signal { source = All; page = None } in
   let behind, set_behind = R.create_signal [] in
   let ahead, set_ahead = R.create_signal [] in
   let go next =
@@ -818,7 +846,10 @@ let games m =
   let shown =
     R.create_memo (fun () ->
         let all =
-          match source () with None -> R.get m.native | Some c -> of_console c
+          match source () with
+          | All -> R.get m.library @ R.get m.native
+          | Console c -> of_console c
+          | Native -> R.get m.native
         in
         let words = String.lowercase_ascii (String.trim (R.get query)) in
         let found (g : G.Game.t) =
@@ -839,6 +870,10 @@ let games m =
       in
       App.fork (fun () -> fetch_thumbnails m wanted));
   let selected, set_selected = R.create_signal None in
+  (* Among all the games, what each is. *)
+  let caption text =
+    match source () with All -> text | Console _ | Native -> ""
+  in
   let covers () =
     List.map
       (fun (g : G.Game.t) : _ Covers.cover ->
@@ -850,6 +885,7 @@ let games m =
               picture = thumbnail m console g Boxart;
               icon = None;
               note = console.name;
+              caption = caption console.name;
             }
         | Native n ->
             {
@@ -858,32 +894,45 @@ let games m =
               picture = picture n g "cover.jpg";
               icon = None;
               note = "";
+              caption = caption (if installed n then "PC" else "Not installed");
             })
       (R.get shown)
   in
   let empty () : Covers.empty =
     match (String.trim (R.get query), source ()) with
-    | "", Some c ->
+    | "", All ->
+        {
+          title = "No games";
+          hint =
+            "Drag console games here from Tracker, or choose Add game files… \
+             in the Library menu.";
+        }
+    | "", Console c ->
         {
           title = Printf.sprintf "No %s games" c.name;
           hint =
             "Drag them here from Tracker, or choose Add game files… in the \
              Library menu.";
         }
-    | "", None ->
+    | "", Native ->
         {
-          title = "No native games";
+          title = "No PC games";
           hint =
-            "Games offers the native games of Sente's package repository, \
-             which this computer has not added or cannot reach.";
+            "Games offers the PC games of Sente's package repository, which \
+             this computer has not added or cannot reach.";
         }
-    | words, console ->
+    | words, source ->
+        let kind =
+          match source with
+          | All -> ""
+          | Console c -> c.name ^ " "
+          | Native -> "PC "
+        in
         {
           title = "Nothing found";
           hint =
-            Printf.sprintf "No %s game's title has \u{201C}%s\u{201D} in it."
-              (match console with Some c -> c.name | None -> "native")
-              words;
+            Printf.sprintf "No %sgame's title has \u{201C}%s\u{201D} in it."
+              kind words;
         }
   in
   let page =
@@ -920,10 +969,11 @@ let games m =
     | paths -> ignore (add_games m paths : G.Game.t list)
   in
   let lines () =
-    let entry picture name games value =
+    let picture name = Icon.Picture (Filename.concat m.folders.data name) in
+    let entry icon name games value =
       Sidebar.Entry
         {
-          icon = Picture (Filename.concat m.folders.data picture);
+          icon;
           text =
             (match List.length games with
             | 0 -> name
@@ -932,15 +982,21 @@ let games m =
         }
     in
     Sidebar.Heading "Library"
+    :: entry (Icon.File Sys.executable_name) "All games"
+         (R.get m.library @ R.get m.native)
+         All
     :: List.map
          (fun (c : G.Console.t) ->
-           entry ("consoles/" ^ c.id ^ ".png") c.name (of_console c) (Some c))
+           entry
+             (picture ("consoles/" ^ c.id ^ ".png"))
+             c.name (of_console c) (Console c))
          G.Console.all
-    @ [ entry "native.hvif" "Native games" (R.get m.native) None ]
+    @ [ entry (picture "native.hvif") "PC games" (R.get m.native) Native ]
   in
   let search =
-    <Text_field label="Search:" width=15. text=(R.get query) on_change=on_search
-    />
+    <Frame width=(Exactly 19.)>
+      <Text_field label="Search:" text=(R.get query) on_change=on_search />
+    </Frame>
   in
   let has list () = match R.get list with [] -> false | _ :: _ -> true in
   let toolbar =
@@ -1009,23 +1065,27 @@ let games m =
   let page_view = game_page m ~game:page ~on_play ~on_remove:remove in
   <Window
     size=(60., 40.)
-    margin=false
+    margin=No_spacing
     toolbar
     shortcuts
     menus=[ library_menu ]
-    on_settings=(fun () -> controls m ~console:(source ()))
+    on_settings=(fun () ->
+                  controls m
+                    ~console:
+                      (match source () with
+                      | Console c -> Some c
+                      | All | Native -> None))
     on_drop=(fun paths -> ignore (add_games m paths : G.Game.t list))
     title="Games"
     on_close=App.quit>
     <Row spacing=No_spacing>
       <Sidebar
         lines=(lines ())
-        selected=(fun console ->
-                   Option.equal G.Console.equal console (source ()))
+        selected=(fun s -> same_source s (source ()))
         on_select=(fun source -> go { source; page = None })
       />
       <Separator />
-      <Pages shown=(match (R.get place).page with None -> 0 | Some _ -> 1)>
+      <Pages shown=(match R.get page with None -> 0 | Some _ -> 1)>
         grid page_view
       </Pages>
     </Row>
@@ -1054,7 +1114,7 @@ let () =
     Option.bind
       (match
          In_channel.with_open_bin
-           "/boot/system/settings/package-repositories/Sente"
+           ("/boot/system/settings/package-repositories/" ^ repository_name)
            In_channel.input_all
        with
       | text -> Some text
@@ -1067,12 +1127,23 @@ let () =
     | Some folder -> Filename.concat folder "games"
     | None -> Filename.concat f.cache "Catalogue"
   in
+  let native = read_catalogue f ~catalogue ~offered:(offered ()) in
   let about =
     {
       App.name = "Games";
       version = "0.4";
       description =
-        "Your console games and Sente's native games, played from their covers.";
+        "Your console and PC games, played from their covers.\n\n\
+         Mega Drive, Master System and Game Gear games are played by Genesis \
+         Plus GX, \u{a9} 1998\u{2013}2003 Charles MacDonald, 2007\u{2013}2026 \
+         Eke-Eke, under its own licence, which forbids commercial use.\n\n\
+         NES games are played by FCEUmm, \u{a9} Xodnizel, CaH4e3 and the FCEU \
+         and libretro teams, under the GNU GPL, version 2.\n\n\
+         Nintendo 64 games are played by Mupen64Plus-Next, \u{a9} Hacktarux, \
+         richard42g and the Mupen64Plus and libretro teams, under the GNU GPL, \
+         version 2, with the pictures of GLideN64, \u{a9} Sergey Lipskiy and \
+         its contributors, and of Angrylion, \u{a9} Angrylion, ata4 and its \
+         contributors.";
       maker = "Sente";
       since = 2026;
     }
@@ -1088,10 +1159,7 @@ let () =
           prerr_endline
             ("Games could not install its file type: " ^ Haiku.error_to_string e));
       let library, set_library = R.create_signal library in
-      let native, set_native =
-        R.create_signal
-          (G.Catalogue.read ~folder:catalogue ~programs:f.programs)
-      in
+      let native, set_native = R.create_signal native in
       let changing, set_changing = R.create_signal None in
       let fetched, set_fetched = R.create_signal 0 in
       let game_settings, set_game_settings =
@@ -1155,12 +1223,21 @@ let () =
               | Native _ -> ())
             covered);
       if moved then save m;
+      (* What the repository has as this computer knows it shows at once, and
+         what it has now once that is fetched. *)
       (match (repository, local) with
       | Some url, None ->
           App.fork (fun () ->
               match G.Catalogue.fetch ~url ~cache:catalogue with
-              | Ok () -> reload_native m
               | Error (`Download why) ->
-                  prerr_endline ("Games could not fetch the catalogue: " ^ why))
+                  prerr_endline ("Games could not fetch the catalogue: " ^ why)
+              | Ok () ->
+                  (match Package_kit.refresh repository_name with
+                  | Ok () -> ()
+                  | Error e ->
+                      prerr_endline
+                        ("Games could not refresh the repository: "
+                        ^ Package_kit.error_to_string e));
+                  reload_native m)
       | None, _ | Some _, Some _ -> ());
       games m)
