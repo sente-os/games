@@ -29,6 +29,20 @@ let all =
       database = "GG";
       thumbnails = "Sega_-_Game_Gear";
     };
+    {
+      id = "nes";
+      name = "NES";
+      extensions = [ "nes" ];
+      database = "NES";
+      thumbnails = "Nintendo_-_Nintendo_Entertainment_System";
+    };
+    {
+      id = "n64";
+      name = "Nintendo 64";
+      extensions = [ "z64"; "n64"; "v64" ];
+      database = "N64";
+      thumbnails = "Nintendo_-_Nintendo_64";
+    };
   ]
 
 let equal a b = String.equal a.id b.id

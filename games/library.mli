@@ -9,8 +9,9 @@ type error = [ `Not_a_game | `Game_file of string ]
 val error_to_string : error -> string
 
 val crc : string -> string
-(** [crc data] is the CRC-32 of [data], as eight upper-case hexadecimal digits:
-    the database's key. *)
+(** [crc data] is the CRC-32 of the game in a file of [data], which leaves out
+    an NES file's header and reads a Nintendo 64 file in one byte order, as
+    eight upper-case hexadecimal digits: the database's key. *)
 
 val identify : Database.t -> string -> (Game.t, [> error ]) result
 (** [identify database path] is the game in the file at [path]: its console by

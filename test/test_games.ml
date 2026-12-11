@@ -22,8 +22,37 @@ let consoles () =
   Alcotest.check opt_string "in any case" (Some "gg") (id "Columns.GG");
   Alcotest.check opt_string "a .bin is the Mega Drive's" (Some "md")
     (id "x.bin");
+  Alcotest.check opt_string "the NES's" (Some "nes") (id "Contra.nes");
+  List.iter
+    (fun file ->
+      Alcotest.check opt_string "the Nintendo 64's" (Some "n64") (id file))
+    [ "Mario.z64"; "Mario.n64"; "Mario.v64" ];
   Alcotest.check opt_string "no console's" None (id "notes.txt");
   Alcotest.check opt_string "no extension" None (id "README")
+
+let lines path = In_channel.with_open_bin path In_channel.input_lines
+
+(* The player loads a core by name as a game starts, so nothing else would miss
+   one until then. *)
+let emulators () =
+  let required =
+    List.concat_map
+      (fun line ->
+        match String.split_on_char ' ' line with
+        | "create_package" :: names -> names
+        | _ -> [])
+      (lines "../package/build.sh")
+  in
+  let suffix = ".so" in
+  let cores =
+    List.concat_map (String.split_on_char '"')
+      (lines "../package/src/Systems.cpp")
+    |> List.filter (String.ends_with ~suffix)
+    |> List.map Filename.remove_extension
+  in
+  Alcotest.(check bool) "some are named" true (not (List.is_empty cores));
+  Alcotest.check strings "none the package leaves out" []
+    (List.filter (fun core -> not (List.mem core required)) cores)
 
 let game ?(date = "") ?(title = "") name : G.Game.t =
   {
@@ -80,7 +109,21 @@ let database () =
 let crc () =
   Alcotest.check Alcotest.string "the check value" "CBF43926"
     (G.Library.crc "123456789");
-  Alcotest.check Alcotest.string "nothing" "00000000" (G.Library.crc "")
+  Alcotest.check Alcotest.string "nothing" "00000000" (G.Library.crc "");
+  Alcotest.check Alcotest.string "an NES game's, without its header" "CBF43926"
+    (G.Library.crc ("NES\x1a" ^ String.make 12 '\x01' ^ "123456789"));
+  Alcotest.check Alcotest.string "a header and no game" "00000000"
+    (G.Library.crc ("NES\x1a" ^ String.make 12 '\x01'));
+  let swapped = G.Library.crc "\x37\x80\x40\x12badcfe" in
+  Alcotest.check Alcotest.string "a Nintendo 64 game's, in any byte order"
+    swapped
+    (G.Library.crc "\x80\x37\x12\x40abcdef");
+  Alcotest.check Alcotest.string "in words of four bytes"
+    (G.Library.crc "\x80\x37\x12\x40abcd")
+    (G.Library.crc "\x40\x12\x37\x80dcba");
+  Alcotest.check Alcotest.string "an odd byte at its end"
+    (G.Library.crc "\x37\x80\x40\x12x")
+    (G.Library.crc "\x80\x37\x12\x40x")
 
 let identified = function
   | Ok (g : G.Game.t) -> g
@@ -173,7 +216,8 @@ let messages () =
     (List.map (fun (g : G.Game.t) -> g.date) back);
   let unknown : Message.t =
     [
-      ("game", Message [ ("path", String "/x.n64"); ("system", String "n64") ]);
+      ( "game",
+        Message [ ("path", String "/x.saturn"); ("system", String "saturn") ] );
       ("frame", Rect (0., 0., 1., 1.));
     ]
   in
@@ -220,6 +264,29 @@ let catalogue () =
       Alcotest.check Alcotest.string "line breaks" "A city.\nRome."
         g.description
   | games -> Alcotest.failf "%d games, not Caesar III alone" (List.length games)
+
+let available () =
+  let dir = folder () in
+  Sys.mkdir (Filename.concat dir "games") 0o755;
+  write (Filename.concat dir "games/julius") "";
+  write (Filename.concat dir "index") "julius\nvcmi\nhalf_life\n";
+  List.iter
+    (fun package ->
+      Sys.mkdir (Filename.concat dir package) 0o755;
+      write
+        (Filename.concat dir (package ^ "/info"))
+        (Printf.sprintf "program\tgames/%s\nsignature\tx\n" package))
+    [ "julius"; "vcmi"; "half_life" ];
+  let games = G.Catalogue.read ~folder:dir ~programs:dir in
+  let check what expected offered =
+    Alcotest.check strings what expected
+      (List.map G.Game.title (G.Catalogue.available ~offered games))
+  in
+  check "what is installed stays, offered or not" [ "julius" ] [];
+  check "what is offered shows" [ "julius"; "vcmi" ] [ "vcmi"; "dune" ];
+  check "both"
+    [ "julius"; "vcmi"; "half_life" ]
+    [ "julius"; "vcmi"; "half_life" ]
 
 let thumbnails () =
   Alcotest.check Alcotest.string "libretro's URL"
@@ -413,6 +480,7 @@ let () =
       ( "games",
         [
           Alcotest.test_case "consoles" `Quick consoles;
+          Alcotest.test_case "each has its emulator" `Quick emulators;
           Alcotest.test_case "titles and years" `Quick years;
           Alcotest.test_case "the database" `Quick database;
           Alcotest.test_case "CRC-32" `Quick crc;
@@ -421,6 +489,7 @@ let () =
           Alcotest.test_case "files added" `Quick files;
           Alcotest.test_case "the library file" `Quick messages;
           Alcotest.test_case "the catalogue" `Quick catalogue;
+          Alcotest.test_case "what can be installed" `Quick available;
           Alcotest.test_case "thumbnails" `Quick thumbnails;
           Alcotest.test_case "players" `Quick players;
           Alcotest.test_case "play time" `Quick played;

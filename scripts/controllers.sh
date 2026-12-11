@@ -16,6 +16,7 @@ SKINS=https://raw.githubusercontent.com/frolovlife/gamepadviewer-skins/db6bfa9d0
 # <system> <skin> <SHA-256> <its width and height>
 SKIN="
 md sega/megadrive2/preview-usa.svg 0eed2c844807fc4b770fd193ee16748d4527d03e4a875d10ec197d89ae61d866 1000 532
+nes nintendo/nes/preview.svg 2f88127246c122de7c7a56ea3e49fe5b2798aa83577ff74e7eea07a229f718b4 1000 432
 "
 
 # <system> <photo> <SHA-256> <art/cutout.html's arguments: crop, and the
@@ -23,6 +24,7 @@ md sega/megadrive2/preview-usa.svg 0eed2c844807fc4b770fd193ee16748d4527d03e4a875
 PHOTOS="
 sms b/b6/Sega-Master-System-Controllers.jpg 3a17c79ec694ba37d7c5d290693fa08e568041ba4c8b0454e5b89b37f6b87fe7 crop=73,656,2115,1130&mask=1458,620,2188,620,2188,1094,2093,1094,2078,955,2013,901,1823,890,1458,850&white=215
 gg 1/18/Game-Gear-Handheld.jpg 9f92875ec398a870823f7677eabb9ecbe863aa1185e225282cc592da164d829e crop=100,250,4000,2170
+n64 e/e9/Nintendo-64-Controller-Gray-Flat.jpg 8c7f569e5bac20d19b82b1251d460762632ee70d0fde06d65880953a96ce0468 crop=-300,0,4470,4060&mask=2200,3765,2450,3765,2450,3815,2200,3815
 "
 
 WORK=$(mktemp -d)  # the photos, and Chrome's profile, apart from one open

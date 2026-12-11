@@ -9,7 +9,7 @@
 set -euo pipefail
 URL=https://github.com/OpenVGDB/OpenVGDB/releases/download/v29.0/openvgdb.zip
 SHA256=2441ff51ce4b8d942d342c057eaccc83bd3f4eba3118bc73bbc2ae269cb0f329
-SYSTEMS="'MD', 'SMS', 'GG'"  # OpenVGDB's short names, as Games' Console has them
+SYSTEMS="'MD', 'SMS', 'GG', 'NES', 'N64'"  # OpenVGDB's short names, as Games' Console has them
 
 cd "$(dirname "$0")/.."
 WORK=$(mktemp -d)

@@ -21,11 +21,36 @@ let crc_table =
       in
       step n 8)
 
+(* What the file of an NES game begins with, for emulators: its cartridge
+   has none of it, and the database goes by the cartridge. *)
+let without_header data =
+  let length = 16 in
+  if String.starts_with ~prefix:"NES\x1a" data && String.length data >= length
+  then String.sub data length (String.length data - length)
+  else data
+
+(* A Nintendo 64 game's bytes are in the order the machine that copied it had
+   them, which its first four tell: the database goes by pairs swapped. *)
+let in_pairs_swapped data =
+  let moved place =
+    String.mapi
+      (fun i byte ->
+        let from = place i in
+        if from < String.length data then data.[from] else byte)
+      data
+  in
+  if String.starts_with ~prefix:"\x80\x37\x12\x40" data then
+    moved (fun i -> i lxor 1)
+  else if String.starts_with ~prefix:"\x40\x12\x37\x80" data then
+    moved (fun i -> i lxor 2)
+  else data
+
 let crc data =
   let c =
     String.fold_left
       (fun c byte -> crc_table.(c lxor Char.code byte land 0xFF) lxor (c lsr 8))
-      0xFFFFFFFF data
+      0xFFFFFFFF
+      (in_pairs_swapped (without_header data))
   in
   Printf.sprintf "%08X" (c lxor 0xFFFFFFFF)
 

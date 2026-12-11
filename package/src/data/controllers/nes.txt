@@ -1,0 +1,4 @@
+nes.svg is nintendo/nes/preview.svg from frolovlife's gamepadviewer-skins,
+https://github.com/frolovlife/gamepadviewer-skins, unchanged; nes.png
+is it as the player shows it. Both are under the Mozilla Public License 2.0,
+in /boot/system/data/licenses/MPL v2.0.

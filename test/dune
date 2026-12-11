@@ -1,3 +1,12 @@
 (test
  (name test_games)
+ (modules test_games)
+ (deps ../package/build.sh ../package/src/Systems.cpp)
  (libraries games guitype alcotest ptime))
+
+(test
+ (name test_views)
+ (modules test_views)
+ (libraries views guitype eio eio_main alcotest)
+ (preprocess
+  (pps ppx_guitype)))

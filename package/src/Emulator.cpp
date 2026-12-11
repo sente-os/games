@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include <algorithm>
 
@@ -98,6 +99,15 @@ WriteFile(const char* path, const void* data, size_t size)
 }
 
 
+// Asked once: it makes an OpenGL context to learn it.
+static bool
+Chip()
+{
+	static bool chip = Hardware::IsChip();
+	return chip;
+}
+
+
 Emulator::Emulator(BMessenger window, Input& input)
 	:
 	fCoreLock("core"),
@@ -117,9 +127,16 @@ Emulator::~Emulator()
 {
 	fQuit = true;
 	status_t result;
-	wait_for_thread(fThread, &result);
+	if (wait_for_thread_etc(fThread, B_RELATIVE_TIMEOUT, 5000000, &result)
+			== B_TIMED_OUT) {
+		// The core hangs in a frame, with its lock: nothing of it can be
+		// asked to end, and the process is this game's alone.
+		WriteSaveRAM();
+		_exit(1);
+	}
 	UnloadGame();
 	if (fCore.handle != nullptr) {
+		Calling core(*this);  // a core ends its game here too, OpenGL and all
 		fCore.deinit();
 		dlclose(fCore.handle);
 	}
@@ -190,6 +207,7 @@ Emulator::LoadGame(const char* path, const System& system, BString& error)
 {
 	UnloadGame();
 	BAutolock lock(fCoreLock);
+	fSystem = &system;
 	if (fCore.handle == nullptr && LoadCore(system.core, error) != B_OK)
 		return B_ERROR;
 
@@ -205,8 +223,12 @@ Emulator::LoadGame(const char* path, const System& system, BString& error)
 		game.data = fGameData.data();
 		game.size = fGameData.size();
 	}
+	fHardwareRefused = false;
 	if (!fCore.load_game(&game)) {
-		error.SetToFormat("%s is not a game the emulator knows.", path);
+		if (fHardwareRefused)
+			error = "This game needs OpenGL ES 3, which this computer lacks.";
+		else
+			error.SetToFormat("%s is not a game the emulator knows.", path);
 		fGameData.clear();
 		return B_ERROR;
 	}
@@ -232,9 +254,11 @@ Emulator::UnloadGame()
 	if (!fHasGame)
 		return;
 	StopAudio();
-	BAutolock lock(fCoreLock);
+	Calling core(*this);
 	fHasGame = false;
 	WriteSaveRAM();
+	if (fHardwareStarted && fHardwareWanted.context_destroy != nullptr)
+		fHardwareWanted.context_destroy();
 	fCore.unload_game();
 	fGameData.clear();
 	BAutolock frameLock(fFrameLock);
@@ -245,7 +269,7 @@ Emulator::UnloadGame()
 void
 Emulator::Reset()
 {
-	BAutolock lock(fCoreLock);
+	Calling core(*this);
 	if (fHasGame)
 		fCore.reset();
 }
@@ -254,7 +278,7 @@ Emulator::Reset()
 status_t
 Emulator::SaveState(BString& error)
 {
-	BAutolock lock(fCoreLock);
+	Calling core(*this);
 	if (!fHasGame)
 		return B_NOT_ALLOWED;
 	std::vector<uint8> state(fCore.serialize_size());
@@ -270,7 +294,7 @@ Emulator::SaveState(BString& error)
 status_t
 Emulator::LoadState(BString& error)
 {
-	BAutolock lock(fCoreLock);
+	Calling core(*this);
 	if (!fHasGame)
 		return B_NOT_ALLOWED;
 	std::vector<uint8> state;
@@ -320,8 +344,28 @@ Emulator::Environment(unsigned command, void* data)
 		case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
 			return true;
 		case RETRO_ENVIRONMENT_GET_VARIABLE:
-			((retro_variable*)data)->value = nullptr;  // the core's defaults
-			return false;
+		{
+			retro_variable* variable = (retro_variable*)data;
+			variable->value = nullptr;  // the core's own
+			for (int i = 0; i < fSystem->optionCount; i++) {
+				if (strcmp(fSystem->options[i].name, variable->key) == 0)
+					variable->value = fSystem->options[i].value;
+			}
+			for (int i = 0; i < fSystem->chiplessOptionCount; i++) {
+				const SystemOption& option = fSystem->chiplessOptions[i];
+				if (strcmp(option.name, variable->key) == 0 && !Chip())
+					variable->value = option.value;
+			}
+			auto found = fVariables.find(variable->key);
+			if (variable->value == nullptr && found != fVariables.end())
+				variable->value = found->second.c_str();
+			return variable->value != nullptr;
+		}
+		case RETRO_ENVIRONMENT_SET_VARIABLES:
+			ReadVariables((const retro_variable*)data);
+			return true;
+		case RETRO_ENVIRONMENT_SET_HW_RENDER:
+			return SetHardware(*(retro_hw_render_callback*)data);
 		case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
 			*(bool*)data = false;
 			return true;
@@ -346,7 +390,6 @@ Emulator::Environment(unsigned command, void* data)
 			fprintf(stderr, "%s\n", ((const retro_message*)data)->msg);
 			return true;
 		// Accepted and not needed: the core's own defaults do.
-		case RETRO_ENVIRONMENT_SET_VARIABLES:
 		case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
 		case RETRO_ENVIRONMENT_SET_CONTROLLER_INFO:
 		case RETRO_ENVIRONMENT_SET_MEMORY_MAPS:
@@ -368,16 +411,26 @@ Emulator::VideoRefresh(const void* data, unsigned width, unsigned height,
 {
 	if (data == nullptr)
 		return;  // the same picture as the last one
+	if (data == RETRO_HW_FRAME_BUFFER_VALID) {
+		const uint32* picture = fHardware != nullptr
+			? fHardware->Read(width, height) : nullptr;
+		if (picture != nullptr) {
+			ShowFrame(picture, width, height, width * sizeof(uint32), B_RGB32,
+				sizeof(uint32));
+		}
+	} else if (fPixelFormat == RETRO_PIXEL_FORMAT_XRGB8888)
+		ShowFrame(data, width, height, pitch, B_RGB32, 4);
+	else if (fPixelFormat == RETRO_PIXEL_FORMAT_RGB565)
+		ShowFrame(data, width, height, pitch, B_RGB16, 2);
+	else
+		ShowFrame(data, width, height, pitch, B_RGB15, 2);
+}
 
-	color_space space = B_RGB15;
-	size_t pixelBytes = 2;
-	if (fPixelFormat == RETRO_PIXEL_FORMAT_RGB565)
-		space = B_RGB16;
-	else if (fPixelFormat == RETRO_PIXEL_FORMAT_XRGB8888) {
-		space = B_RGB32;
-		pixelBytes = 4;
-	}
 
+void
+Emulator::ShowFrame(const void* data, unsigned width, unsigned height,
+	size_t pitch, color_space space, size_t pixelBytes)
+{
 	{
 		BAutolock lock(fFrameLock);
 		if (fFrame == nullptr || fFrame->ColorSpace() != space
@@ -421,6 +474,8 @@ int16_t
 Emulator::InputState(unsigned port, unsigned device, unsigned index,
 	unsigned id)
 {
+	if (device == RETRO_DEVICE_ANALOG && index == RETRO_DEVICE_INDEX_ANALOG_LEFT)
+		return fInput.Stick(port, id == RETRO_DEVICE_ID_ANALOG_Y);
 	if (device != RETRO_DEVICE_JOYPAD)
 		return 0;
 	uint16 buttons = fInput.Buttons(port);
@@ -476,8 +531,9 @@ Emulator::Run()
 			if (next < system_time() - 4 * fFrameTime)
 				next = system_time();  // far behind: no rush to catch up
 		}
-		BAutolock lock(fCoreLock);
+		Calling core(*this);
 		if (fHasGame && !fPaused) {
+			StartHardware();
 			bigtime_t start = system_time();
 			fCore.run();
 			slowest = std::max(slowest, system_time() - start);
@@ -487,10 +543,80 @@ Emulator::Run()
 }
 
 
+Emulator::Calling::Calling(Emulator& emulator)
+	:
+	fEmulator(emulator),
+	fLock(emulator.fCoreLock)
+{
+	if (emulator.fHardware != nullptr && !emulator.fHardware->Enter())
+		fprintf(stderr, "OpenGL is not to be had.\n");
+}
+
+
+Emulator::Calling::~Calling()
+{
+	if (fEmulator.fHardware != nullptr)
+		fEmulator.fHardware->Leave();
+}
+
+
+static uintptr_t
+CurrentFramebuffer()
+{
+	return sEmulator->Framebuffer();
+}
+
+
+bool
+Emulator::SetHardware(retro_hw_render_callback& wanted)
+{
+	fHardware.reset(Hardware::Make(wanted));
+	if (fHardware == nullptr) {
+		fHardwareRefused = true;
+		return false;
+	}
+	wanted.get_current_framebuffer = CurrentFramebuffer;
+	wanted.get_proc_address = Hardware::Function;
+	fHardwareWanted = wanted;
+	fHardwareStarted = false;
+	return true;
+}
+
+
+// The core's first call with OpenGL, on the thread its game runs on.
+void
+Emulator::StartHardware()
+{
+	if (fHardware == nullptr || fHardwareStarted)
+		return;
+	fHardwareStarted = true;
+	if (getenv("CARTRIDGE_DEBUG") != nullptr)
+		fprintf(stderr, "Drawn by %s\n", fHardware->Renderer().String());
+	if (!fHardware->MakeFramebuffer(fMaxWidth, fMaxHeight))
+		fprintf(stderr, "OpenGL has no %u by %u framebuffer.\n", fMaxWidth, fMaxHeight);
+	fHardwareWanted.context_reset();
+}
+
+
+// Each "name", "what it is; the one it has at first|another|...".
+void
+Emulator::ReadVariables(const retro_variable* variables)
+{
+	for (; variables->key != nullptr; variables++) {
+		const char* values = variables->value != nullptr
+			? strstr(variables->value, "; ") : nullptr;
+		if (values != nullptr)
+			fVariables[variables->key] = std::string(values + 2, strcspn(values + 2, "|"));
+	}
+}
+
+
 void
 Emulator::ApplyAVInfo(const retro_system_av_info& info)
 {
 	const retro_game_geometry& geometry = info.geometry;
+	fMaxWidth = std::max(geometry.max_width, geometry.base_width);
+	fMaxHeight = std::max(geometry.max_height, geometry.base_height);
 	fAspectRatio = geometry.aspect_ratio > 0 ? geometry.aspect_ratio
 		: (float)geometry.base_width / geometry.base_height;
 	if (info.timing.fps > 0)

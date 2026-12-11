@@ -18,6 +18,12 @@ struct SystemButton {
 	float x, y, radius;
 };
 
+// An option of a core's set otherwise than the core has it.
+struct SystemOption {
+	const char* name;
+	const char* value;
+};
+
 struct System {
 	const char* id;          // in the settings and Games' library
 	const char* name;
@@ -26,6 +32,11 @@ struct System {
 	                         // picture, to go on to the window's; 0 for none
 	const SystemButton* buttons;
 	int buttonCount;
+	const SystemOption* options = nullptr;
+	int optionCount = 0;
+	// Those set as well where no graphics chip draws.
+	const SystemOption* chiplessOptions = nullptr;
+	int chiplessOptionCount = 0;
 };
 
 const System* Systems();
