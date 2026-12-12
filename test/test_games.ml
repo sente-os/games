@@ -32,17 +32,10 @@ let consoles () =
 
 let lines path = In_channel.with_open_bin path In_channel.input_lines
 
-(* The player loads a core by name as a game starts, so nothing else would miss
-   one until then. *)
+(* The player loads a core by name as a game starts, and Games installs it by
+   its package, so nothing else would miss one until then: each it loads is a
+   console's, and each console's is a package Games releases. *)
 let emulators () =
-  let required =
-    List.concat_map
-      (fun line ->
-        match String.split_on_char ' ' line with
-        | "create_package" :: names -> names
-        | _ -> [])
-      (lines "../package/build.sh")
-  in
   let suffix = ".so" in
   let cores =
     List.concat_map (String.split_on_char '"')
@@ -50,9 +43,18 @@ let emulators () =
     |> List.filter (String.ends_with ~suffix)
     |> List.map Filename.remove_extension
   in
-  Alcotest.(check bool) "some are named" true (not (List.is_empty cores));
-  Alcotest.check strings "none the package leaves out" []
-    (List.filter (fun core -> not (List.mem core required)) cores)
+  let consoles =
+    List.sort_uniq String.compare
+      (List.map (fun (c : G.Console.t) -> c.core) G.Console.all)
+  in
+  Alcotest.check strings "the player's, the consoles'" consoles
+    (List.sort_uniq String.compare cores);
+  List.iter
+    (fun core ->
+      Alcotest.(check bool)
+        (core ^ " is released") true
+        (Sys.file_exists ("../package/ports/" ^ core ^ "/build.sh")))
+    consoles
 
 let game ?(date = "") ?(title = "") name : G.Game.t =
   {

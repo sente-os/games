@@ -1,14 +1,15 @@
 #!/bin/bash
-NAME=games VERSION=0.4 REVISION=42
+NAME=games VERSION=0.4 REVISION=43
 SUMMARY="Games, which plays console and PC games"
 DESCRIPTION="Plays Mega Drive, Master System and Game Gear games with the \
-Genesis Plus GX core, NES games with the FCEUmm core and Nintendo 64 games with \
-the Mupen64Plus-Next core, from a library of their covers and descriptions: in a \
-window or full screen, from the keyboard or game pads such as the PlayStation 4 \
-controller, each button set in its Controls window. The library also offers the \
-PC games of Sente's repository, such as Caesar III, each with its page, \
-installed when first played, and writes each game's details on its file, for \
-Tracker's columns and queries."
+Genesis Plus GX core, NES games with the FCEUmm core and Nintendo 64 games \
+with the Mupen64Plus-Next core, each installed as its games are first \
+played, from a library of their covers and descriptions: in a window or full \
+screen, from the keyboard or game pads such as the PlayStation 4 controller, \
+each button set in its Controls window. The library also offers the PC games \
+of Sente's repository, such as Caesar III, each with its page, installed \
+when first played, and writes each game's details on its file, for Tracker's \
+columns and queries."
 LICENSE="MIT;MPL v2.0" COPYRIGHT="2026 Sente"
 HOMEPAGE="https://getsente.io"
 . "$(dirname "$0")/../lib.sh"
@@ -34,7 +35,12 @@ mimeset -f "$APP"
 cd "$REPO/packages/games/src"
 PLAYER=$STAGE$PREFIX/data/Games/Player
 mkdir -p "$(dirname "$PLAYER")"
-g++ -O2 -Wall -std=c++17 -o "$PLAYER" Player.cpp Emulator.cpp Hardware.cpp GameWindow.cpp \
+# air/OS names a game pad's maker, which Haiku cannot tell (Input.cpp).
+IDS=
+if grep -q GetDeviceIDs /boot/system/develop/headers/os/device/Joystick.h; then
+	IDS=-DJOYSTICK_DEVICE_IDS
+fi
+g++ -O2 -Wall -std=c++17 $IDS -o "$PLAYER" Player.cpp Emulator.cpp Hardware.cpp GameWindow.cpp \
 	GameView.cpp Input.cpp ControlsWindow.cpp ControllerView.cpp Library.cpp \
 	Attributes.cpp Systems.cpp -lbe -lmedia -ldevice -ltranslation \
 	>> "$WORK/build.log" 2>&1
@@ -53,4 +59,6 @@ cp -R data/background.jpg data/games.tsv data/controllers data/consoles data/nat
 MENU=$STAGE$PREFIX/data/deskbar/menu/Applications
 mkdir -p "$MENU"
 ln -s ../../../../apps/Games "$MENU/Games"
-create_package fceumm_libretro genesis_plus_gx_libretro mupen64plus_next_libretro lib:libcurl
+# The emulators are packages of their own (ports/), released beside Games and
+# installed as their games are first played.
+create_package lib:libcurl

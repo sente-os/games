@@ -22,3 +22,8 @@ On air/OS, 64-bit ARM:
 pkgman add-repo https://pkg.getsente.io/airos/arm64
 pkgman install games
 ```
+
+A console's emulator is installed as its first game is played. Each release
+has Games and the emulators for both systems, to install without the
+repository: `pkgman install ./games-*.hpkg`, and the emulators wanted beside
+it.

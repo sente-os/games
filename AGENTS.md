@@ -33,7 +33,9 @@ package/      its package's build and icons; src/, the player
 ## Rules
 
 - A console is an entry in `games/console.ml`, one with its pad's buttons in
-  the player's `package/src/Systems.cpp`, and its libretro core's package.
+  the player's `package/src/Systems.cpp`, and its libretro core's recipe in
+  `package/ports/`, which Games' release builds and releases beside it. Games
+  does not require a core: it installs one as its games are first played.
 - Games is the one place for games and keeps their files in its own folders,
   in `~/config/non-packaged/data/Games`: ROMs and the original games' files in
   `Games/`, saves and states in `saves/`.

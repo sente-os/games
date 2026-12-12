@@ -344,6 +344,36 @@ let play_console m (g : G.Game.t) (console : G.Console.t) =
         alert
           (Printf.sprintf "Games could not start %s: %s" (G.Game.title g) why)
 
+(* A console game whose emulator is not installed: asked for, installed from
+   the repositories pkgman has, as a native game is, and the game played. *)
+let install_emulator m (g : G.Game.t) (console : G.Console.t) =
+  let text =
+    Printf.sprintf "%s games are played by %s, which is not installed."
+      console.name console.emulator
+  in
+  if
+    R.get m.changing = None
+    && Dialog.alert ~text ~buttons:[ ("Cancel", false); ("Install", true) ] ()
+  then (
+    R.set m.set_changing (Some { package = console.core; change = Install });
+    let result =
+      Package_kit.change Install [ console.core ]
+        ~confirm:(fun _ -> true)
+        ~on_progress:(fun _ -> ())
+    in
+    R.set m.set_changing None;
+    match result with
+    | Ok () -> play_console m g console
+    | Error `Declined -> ()
+    | Error (`Package_kit why) ->
+        alert
+          (Printf.sprintf
+             "Games could not install %s.\n\n\
+              %s\n\n\
+              Its package is among Games' downloads too, at \
+              github.com/sente-os/games/releases."
+             console.emulator why))
+
 (* A native game: started with its options for a window or full screen,
    then the folder of its files, or brought to the front if it runs. *)
 let launch m (g : G.Game.t) (n : G.Game.native) =
@@ -508,6 +538,8 @@ let ask_for_files m (g : G.Game.t) (n : G.Game.native) ~data ~check =
 
 let play m (g : G.Game.t) =
   match g.kind with
+  | Console { console; _ } when not (G.Console.installed console) ->
+      install_emulator m g console
   | Console { console; _ } -> play_console m g console
   | Native n when not (installed n) -> install m g n
   | Native ({ data = Some data; data_check = Some check; _ } as n)

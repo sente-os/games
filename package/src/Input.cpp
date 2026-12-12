@@ -413,9 +413,12 @@ Input::Name(int player, const Control& control)
 			return KeyName(control.code);
 		case Control::kPadButton:
 		{
-			uint16 vendor = 0, product = 0;
+			uint16 vendor = 0;
+#ifdef JOYSTICK_DEVICE_IDS
+			uint16 product = 0;
 			if (pad != nullptr)
 				pad->GetDeviceIDs(&vendor, &product);
+#endif
 			// The defaults are a PlayStation 4 controller's: its names until
 			// another pad is plugged in.
 			if ((pad == nullptr || vendor == kSonyVendor)
