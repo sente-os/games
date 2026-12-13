@@ -1098,6 +1098,7 @@ let games m =
      hold together on a wide screen, as Bento's do. *)
   <Window
     size=(60., 40.)
+    document=true
     max_width=76.
     margin=No_spacing
     toolbar
