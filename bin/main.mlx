@@ -1094,8 +1094,11 @@ let games m =
     />
   in
   let page_view = game_page m ~game:page ~on_play ~on_remove:remove in
+  (* Kept from growing wider, so that a library's tiles and a game's page
+     hold together on a wide screen, as Bento's do. *)
   <Window
     size=(60., 40.)
+    max_width=76.
     margin=No_spacing
     toolbar
     shortcuts
