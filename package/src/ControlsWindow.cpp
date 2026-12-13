@@ -190,6 +190,9 @@ ControlsWindow::SelectSystem(int index)
 	fPages->SetVisibleItem(index);
 	fController->SetSystem(&Systems()[index]);
 	Refresh();
+	// The card layout keeps the size it measured while this console's page
+	// was hidden, smaller than its buttons: the page, labelled, says its own.
+	fPages->Owner()->SetExplicitMinSize(fPages->VisibleItem()->MinSize());
 }
 
 
