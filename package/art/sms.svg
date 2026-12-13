@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 420" width="1000" height="420" style="shape-rendering:geometricPrecision">
+ <defs>
+  <linearGradient id="body" x1="0" y1="0" x2="0" y2="420" gradientUnits="userSpaceOnUse">
+   <stop offset="0" stop-color="#5a5a5a"/>
+   <stop offset="0.08" stop-color="#3a3a3a"/>
+   <stop offset="0.85" stop-color="#262626"/>
+   <stop offset="1" stop-color="#121212"/>
+  </linearGradient>
+  <linearGradient id="top" x1="0" y1="10" x2="0" y2="410" gradientUnits="userSpaceOnUse">
+   <stop offset="0" stop-color="#424242"/>
+   <stop offset="1" stop-color="#262626"/>
+  </linearGradient>
+  <linearGradient id="block" x1="0" y1="22" x2="0" y2="168" gradientUnits="userSpaceOnUse">
+   <stop offset="0" stop-color="#4c4c4c"/>
+   <stop offset="1" stop-color="#323232"/>
+  </linearGradient>
+  <linearGradient id="blockShade" x1="0" y1="166" x2="0" y2="184" gradientUnits="userSpaceOnUse">
+   <stop offset="0" stop-color="#000" stop-opacity="0.55"/>
+   <stop offset="1" stop-color="#000" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="plate" x1="0" y1="72" x2="0" y2="362" gradientUnits="userSpaceOnUse">
+   <stop offset="0" stop-color="#727272"/>
+   <stop offset="1" stop-color="#585858"/>
+  </linearGradient>
+  <linearGradient id="dpadBase" x1="0" y1="123" x2="0" y2="311" gradientUnits="userSpaceOnUse">
+   <stop offset="0" stop-color="#4a4a4a"/>
+   <stop offset="0.35" stop-color="#262626"/>
+   <stop offset="1" stop-color="#0e0e0e"/>
+  </linearGradient>
+  <linearGradient id="dpadFace" x1="0" y1="133" x2="0" y2="301" gradientUnits="userSpaceOnUse">
+   <stop offset="0" stop-color="#2e2e2e"/>
+   <stop offset="1" stop-color="#1c1c1c"/>
+  </linearGradient>
+  <linearGradient id="greyPad" x1="0" y1="228" x2="0" y2="382" gradientUnits="userSpaceOnUse">
+   <stop offset="0" stop-color="#6c6c6c"/>
+   <stop offset="1" stop-color="#555555"/>
+  </linearGradient>
+  <linearGradient id="red" x1="0" y1="200" x2="0" y2="224" gradientUnits="userSpaceOnUse">
+   <stop offset="0" stop-color="#d8141a"/>
+   <stop offset="1" stop-color="#b40f14"/>
+  </linearGradient>
+  <linearGradient id="capRim" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#505050"/>
+   <stop offset="0.45" stop-color="#262626"/>
+   <stop offset="1" stop-color="#0c0c0c"/>
+  </linearGradient>
+  <linearGradient id="capFace" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#1c1c1c"/>
+   <stop offset="1" stop-color="#2e2e2e"/>
+  </linearGradient>
+  <linearGradient id="hole" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#000"/>
+   <stop offset="1" stop-color="#2a2a2a"/>
+  </linearGradient>
+  <clipPath id="stripesClip"><rect x="446" y="200" width="112" height="180" rx="3"/></clipPath>
+ </defs>
+
+ <!-- shell -->
+ <g id="shell">
+  <rect x="0.5" y="0.5" width="999" height="419" rx="34" fill="url(#body)" stroke="#161616" stroke-width="1"/>
+  <rect x="9" y="9" width="982" height="400" rx="27" fill="url(#top)"/>
+  <!-- light on the top bevel, shade on the front one -->
+  <path d="M36 1h928c18,0 34,15 35,33v4c-1,-16 -15,-29 -33,-29h-932c-18,0 -32,13 -33,29v-4c1,-18 17,-33 35,-33z" fill="#fff" fill-opacity="0.45"/>
+  <path d="M9 380c0,16 12,29 27,29h928c15,0 27,-13 27,-29v4c0,17 -13,31 -30,31h-922c-17,0 -30,-14 -30,-31z" fill="#000" fill-opacity="0.35"/>
+  <path d="M9 36c0,-15 12,-27 27,-27h928c15,0 27,12 27,27" fill="none" stroke="#000" stroke-opacity="0.25" stroke-width="1"/>
+ </g>
+
+ <!-- the raised part at the back right -->
+ <g id="block">
+  <rect x="440" y="166" width="536" height="18" fill="url(#blockShade)"/>
+  <rect x="446" y="20" width="530" height="148" rx="10" fill="url(#block)" stroke="#161616" stroke-width="1"/>
+  <path d="M456 20h510c5.5,0 10,4.5 10,10v2c0,-5.5 -4.5,-10 -10,-10h-510c-5.5,0 -10,4.5 -10,10v-2c0,-5.5 4.5,-10 10,-10z" fill="#fff" fill-opacity="0.5"/>
+  <path d="M456 20c-5.5,0 -10,4.5 -10,10v128c0,5.5 4.5,10 10,10h1.5c-4.4,0 -8,-4.5 -8,-10v-128c0,-5.5 3.6,-10 8,-10z" fill="#fff" fill-opacity="0.25"/>
+  <path d="M966 20c5.5,0 10,4.5 10,10v128c0,5.5 -4.5,10 -10,10h-1.5c4.4,0 8,-4.5 8,-10v-128c0,-5.5 -3.6,-10 -8,-10z" fill="#000" fill-opacity="0.3"/>
+  <path d="M446 158c0,5.5 4.5,10 10,10h510c5.5,0 10,-4.5 10,-10v-3c0,5.5 -4.5,10 -10,10h-510c-5.5,0 -10,-4.5 -10,-10z" fill="#000" fill-opacity="0.4"/>
+ </g>
+
+ <!-- the label, in an L, sunk a little into the top -->
+ <g id="label">
+  <path d="M38 28h386c4.4,0 8,3.6 8,8v152h532c4.4,0 8,3.6 8,8v188c0,4.4 -3.6,8 -8,8h-926c-4.4,0 -8,-3.6 -8,-8v-348c0,-4.4 3.6,-8 8,-8z" fill="#121212" stroke="#0a0a0a" stroke-width="1"/>
+  <path d="M38 28h386c4.4,0 8,3.6 8,8v3c0,-4.4 -3.6,-8 -8,-8h-386c-4.4,0 -8,3.6 -8,8v-3c0,-4.4 3.6,-8 8,-8zm394 160h532c4.4,0 8,3.6 8,8v3c0,-4.4 -3.6,-8 -8,-8h-532z" fill="#000" fill-opacity="0.6"/>
+  <path d="M30 384c0,4.4 3.6,8 8,8h926c4.4,0 8,-3.6 8,-8v2c0,5.5 -4.5,10 -10,10h-922c-5.5,0 -10,-4.5 -10,-10z" fill="#fff" fill-opacity="0.18"/>
+ </g>
+
+ <!-- the D-pad's square, its red line and lettering -->
+ <g id="frame">
+  <rect x="60" y="50" width="340" height="328" rx="12" fill="none" stroke="#b3141a" stroke-width="2.5"/>
+  <rect x="118" y="40" width="224" height="22" fill="#121212"/>
+  <text x="230" y="60" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="23" letter-spacing="1.5" fill="#f2f2f2">CONTROL PAD</text>
+  <rect x="85" y="72" width="290" height="290" rx="5" fill="url(#plate)" stroke="#0e0e0e" stroke-width="1"/>
+  <!-- the four faces of the frame round the pad, each lit its own way -->
+  <path d="M88 75l48 48h188l48 -48z" fill="#fff" fill-opacity="0.12"/>
+  <path d="M88 75l48 48v188l-48 48z" fill="#fff" fill-opacity="0.04"/>
+  <path d="M372 75l-48 48v188l48 48z" fill="#000" fill-opacity="0.1"/>
+  <path d="M88 359l48 -48h188l48 48z" fill="#000" fill-opacity="0.2"/>
+  <path d="M87 74l56 56M373 74l-56 56M87 360l56 -56M373 360l-56 -56" stroke="#141414" stroke-width="3"/>
+  <path d="M87 76l56 56M373 76l-56 56" stroke="#fff" stroke-opacity="0.18" stroke-width="1"/>
+  <!-- arrows -->
+  <path d="M230 84l6 10h-12z M230 350l6 -10h-12z M97 217l10 -6v12z M363 217l-10 -6v12z" fill="#f0f0f0"/>
+ </g>
+
+ <!-- the D-pad -->
+ <g id="dpad">
+  <rect x="128" y="115" width="204" height="204" rx="48" fill="#080808"/>
+  <rect x="128" y="115" width="204" height="204" rx="48" fill="none" stroke="#fff" stroke-opacity="0.15" stroke-width="1"/>
+  <rect x="136" y="123" width="188" height="188" rx="42" fill="url(#dpadBase)" stroke="#0a0a0a" stroke-width="1"/>
+  <rect x="146" y="133" width="168" height="168" rx="34" fill="url(#dpadFace)"/>
+  <path d="M180 133h100c18.8,0 34,15.2 34,34v2c0,-18.8 -15.2,-34 -34,-34h-100c-18.8,0 -34,15.2 -34,34v-2c0,-18.8 15.2,-34 34,-34z" fill="#000" fill-opacity="0.5"/>
+  <path d="M146 267c0,18.8 15.2,34 34,34h100c18.8,0 34,-15.2 34,-34v-2c0,18.8 -15.2,34 -34,34h-100c-18.8,0 -34,-15.2 -34,-34z" fill="#fff" fill-opacity="0.12"/>
+  <!-- ridges: the four ways, and the four between them -->
+  <g id="ridges">
+   <g id="ridge-shadows" fill="#000" fill-opacity="0.5">
+    <rect x="150" y="214" width="36" height="11" rx="5.5"/>
+    <rect x="274" y="214" width="36" height="11" rx="5.5"/>
+    <rect x="224.5" y="140" width="11" height="36" rx="5.5"/>
+    <rect x="224.5" y="264" width="11" height="36" rx="5.5"/>
+   </g>
+   <g fill="#2c2c2c" stroke="#111" stroke-width="0.8">
+    <rect x="150" y="211.5" width="36" height="11" rx="5.5"/>
+    <rect x="274" y="211.5" width="36" height="11" rx="5.5"/>
+    <rect x="224.5" y="137.5" width="11" height="36" rx="5.5"/>
+    <rect x="224.5" y="261.5" width="11" height="36" rx="5.5"/>
+   </g>
+   <g fill="#fff" fill-opacity="0.4">
+    <path d="M155.5 211.5h25c3,0 5.5,2.5 5.5,5.5c0,-2 -2.5,-3.5 -5.5,-3.5h-25c-3,0 -5.5,1.5 -5.5,3.5c0,-3 2.5,-5.5 5.5,-5.5z"/>
+    <path d="M279.5 211.5h25c3,0 5.5,2.5 5.5,5.5c0,-2 -2.5,-3.5 -5.5,-3.5h-25c-3,0 -5.5,1.5 -5.5,3.5c0,-3 2.5,-5.5 5.5,-5.5z"/>
+    <path d="M224.5 143c0,-3 2.5,-5.5 5.5,-5.5s5.5,2.5 5.5,5.5c-1,-2 -3,-3.5 -5.5,-3.5s-4.5,1.5 -5.5,3.5z"/>
+    <path d="M224.5 267c0,-3 2.5,-5.5 5.5,-5.5s5.5,2.5 5.5,5.5c-1,-2 -3,-3.5 -5.5,-3.5s-4.5,1.5 -5.5,3.5z"/>
+   </g>
+   <g stroke-linecap="round">
+    <g stroke="#000" stroke-opacity="0.5" stroke-width="9">
+     <path d="M174 163l10 10M286 163l-10 10M174 275l10 -10M286 275l-10 -10"/>
+    </g>
+    <g stroke="#2c2c2c" stroke-width="7">
+     <path d="M174 160l10 10M286 160l-10 10M174 272l10 -10M286 272l-10 -10"/>
+    </g>
+    <g stroke="#fff" stroke-opacity="0.3" stroke-width="2">
+     <path d="M173.5 157.5l10 10M286.5 157.5l-10 10M174 269.5l9 -9M286 269.5l-9 -9"/>
+    </g>
+   </g>
+  </g>
+  <!-- where the thumbstick screws in -->
+  <circle cx="230" cy="217" r="19" fill="#000" fill-opacity="0.25"/>
+  <circle cx="230" cy="217" r="13" fill="url(#hole)" stroke="#000" stroke-width="1"/>
+  <circle cx="230" cy="217" r="7" fill="#050505"/>
+  <path d="M217 217a13,13 0 0 1 26,0a13,11 0 0 0 -26,0z" fill="#000" fill-opacity="0.6"/>
+  <path d="M211.5 219a19,19 0 0 0 37,0a19,17 0 0 1 -37,0z" fill="#fff" fill-opacity="0.12"/>
+ </g>
+
+ <!-- SEGA on its stripes -->
+ <g id="sega">
+  <rect x="446" y="200" width="112" height="180" rx="3" fill="#0c0c0c"/>
+  <g clip-path="url(#stripesClip)" stroke="#9a9a9a" stroke-opacity="0.75" stroke-width="1.4">
+   <path d="M450 200v180M456 200v180M462 200v180M468 200v180M474 200v180M480 200v180M486 200v180M492 200v180M498 200v180M504 200v180M510 200v180M516 200v180M522 200v180M528 200v180M534 200v180M540 200v180M546 200v180M552 200v180"/>
+  </g>
+  <text x="503" y="310" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-style="italic" font-size="38" letter-spacing="1" fill="#f4f4f4" stroke="#0c0c0c" stroke-width="6" stroke-linejoin="round" paint-order="stroke">SEGA</text>
+ </g>
+
+ <!-- the buttons' squares and their red labels -->
+ <g id="labels">
+  <rect x="578" y="200" width="176" height="24" fill="url(#red)"/>
+  <rect x="772" y="200" width="176" height="24" fill="url(#red)"/>
+  <rect x="578" y="200" width="176" height="1.5" fill="#fff" fill-opacity="0.3"/>
+  <rect x="772" y="200" width="176" height="1.5" fill="#fff" fill-opacity="0.3"/>
+  <g font-family="Helvetica, Arial, sans-serif" font-weight="bold" fill="#fff">
+   <text x="620" y="219" font-size="16" text-anchor="middle">1</text>
+   <text x="690" y="219" font-size="14" letter-spacing="2" text-anchor="middle">START</text>
+   <text x="860" y="219" font-size="16" text-anchor="middle">2</text>
+  </g>
+  <rect x="578" y="228" width="176" height="154" rx="3" fill="url(#greyPad)" stroke="#0e0e0e" stroke-width="1"/>
+  <rect x="772" y="228" width="176" height="154" rx="3" fill="url(#greyPad)" stroke="#0e0e0e" stroke-width="1"/>
+  <path d="M581 229h170v1.5h-170zM775 229h170v1.5h-170z" fill="#fff" fill-opacity="0.3"/>
+ </g>
+
+ <!-- button 1 -->
+ <g id="button_1">
+  <circle cx="666" cy="307" r="63" fill="#000" fill-opacity="0.3"/>
+  <circle cx="666" cy="305" r="60" fill="#0a0a0a"/>
+  <circle cx="666" cy="305" r="60" fill="none" stroke="#fff" stroke-opacity="0.2" stroke-width="1"/>
+  <circle cx="666" cy="305" r="55" fill="url(#capRim)" stroke="#080808" stroke-width="1"/>
+  <circle cx="666" cy="307" r="47" fill="url(#capFace)"/>
+  <path d="M619 307a47,47 0 0 1 94,0a47,44 0 0 0 -94,0z" fill="#000" fill-opacity="0.5"/>
+  <path d="M627 290a42,42 0 0 1 78,0a40,30 0 0 0 -78,0z" fill="#fff" fill-opacity="0.08"/>
+ </g>
+
+ <!-- button 2 -->
+ <g id="button_2">
+  <circle cx="860" cy="307" r="63" fill="#000" fill-opacity="0.3"/>
+  <circle cx="860" cy="305" r="60" fill="#0a0a0a"/>
+  <circle cx="860" cy="305" r="60" fill="none" stroke="#fff" stroke-opacity="0.2" stroke-width="1"/>
+  <circle cx="860" cy="305" r="55" fill="url(#capRim)" stroke="#080808" stroke-width="1"/>
+  <circle cx="860" cy="307" r="47" fill="url(#capFace)"/>
+  <path d="M813 307a47,47 0 0 1 94,0a47,44 0 0 0 -94,0z" fill="#000" fill-opacity="0.5"/>
+  <path d="M821 290a42,42 0 0 1 78,0a40,30 0 0 0 -78,0z" fill="#fff" fill-opacity="0.08"/>
+ </g>
+</svg>
