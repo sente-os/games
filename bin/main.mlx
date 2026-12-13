@@ -32,7 +32,7 @@ type folders = {
 }
 
 let folders () =
-  let in_ folder name = Filename.concat (Haiku.Folder.find folder) name in
+  let in_ folder name = Filename.concat (Files.folder folder) name in
   let make path =
     (match Sys.mkdir path 0o755 with () -> () | exception Sys_error _ -> ());
     path
@@ -155,8 +155,6 @@ let publish_installed f (native : G.Game.t list) =
       match Haiku.Attribute.copy ~from:n.program ~into:path "BEOS:ICON" with
       | Ok () | Error (`Storage _) -> ())
     wanted
-
-let alert text = Dialog.alert ~kind:Stop ~text ~buttons:[ ("OK", ()) ] ()
 
 (* The folder [from], its files and folders, copied into [into]. *)
 let rec copy_tree ~from ~into =
@@ -341,7 +339,7 @@ let play_console m (g : G.Game.t) (console : G.Console.t) =
     match started with
     | Ok () -> ()
     | Error why ->
-        alert
+        Dialog.tell ~kind:Stop
           (Printf.sprintf "Games could not start %s: %s" (G.Game.title g) why)
 
 (* A console game whose emulator is not installed: asked for, installed from
@@ -366,7 +364,7 @@ let install_emulator m (g : G.Game.t) (console : G.Console.t) =
     | Ok () -> play_console m g console
     | Error `Declined -> ()
     | Error (`Package_kit why) ->
-        alert
+        Dialog.tell ~kind:Stop
           (Printf.sprintf
              "Games could not install %s.\n\n\
               %s\n\n\
@@ -388,7 +386,7 @@ let launch m (g : G.Game.t) (n : G.Game.native) =
     match Program.start ~arguments n.program with
     | Ok () -> ()
     | Error e ->
-        alert
+        Dialog.tell ~kind:Stop
           (Printf.sprintf "Games could not start %s: %s" (G.Game.title g)
              (Program.error_to_string e))
 
@@ -415,7 +413,7 @@ let change m (g : G.Game.t) (n : G.Game.native) change ~confirm =
             | Uninstall -> "uninstall"
             | Update -> "update"
           in
-          alert
+          Dialog.tell ~kind:Stop
             (Printf.sprintf "Games could not %s %s.\n\n%s" verb (G.Game.title g)
                why);
           false)
@@ -488,7 +486,7 @@ let uninstall m (g : G.Game.t) (n : G.Game.native) =
           ()
   in
   if Program.activate n.signature then
-    alert
+    Dialog.tell ~kind:Stop
       (Printf.sprintf "%s is running: quit it before uninstalling it." title)
   else
     match answer () with
@@ -497,13 +495,13 @@ let uninstall m (g : G.Game.t) (n : G.Game.native) =
         let uninstalled = change m g n Uninstall ~confirm in
         match (uninstalled, answer, files) with
         | true, Trash_files, Some folder -> (
-            match Haiku.Trash.move folder with
+            match Files.trash folder with
             | Ok () -> ()
             | Error e ->
-                alert
+                Dialog.tell ~kind:Stop
                   (Printf.sprintf
                      "Games could not move the files of %s to the Trash: %s"
-                     title (Haiku.error_to_string e)))
+                     title (Files.error_to_string e)))
         | (true | false), (Cancel | Trash_files | Keep_files), (Some _ | None)
           ->
             ())
@@ -524,7 +522,7 @@ let ask_for_files m (g : G.Game.t) (n : G.Game.native) ~data ~check =
     match Dialog.choose_folder ~title:("The folder of " ^ title) () with
     | None -> ()
     | Some from when not (has_file from check) ->
-        alert
+        Dialog.tell ~kind:Stop
           (Printf.sprintf "%s has no %s: choose the folder %s is installed in."
              (Filename.basename from) check title)
     | Some from -> (
@@ -532,7 +530,7 @@ let ask_for_files m (g : G.Game.t) (n : G.Game.native) ~data ~check =
         match Eio_unix.run_in_systhread (fun () -> copy_tree ~from ~into) with
         | () -> launch m g n
         | exception Sys_error why ->
-            alert
+            Dialog.tell ~kind:Stop
               (Printf.sprintf "Games could not copy the files of %s: %s" title
                  why))
 
@@ -558,11 +556,11 @@ let show_in_tracker m (g : G.Game.t) =
         Filename.concat m.folders.games data
     | Native n -> n.program
   in
-  match Haiku.Tracker.show path with
+  match Files.reveal path with
   | Ok () -> ()
   | Error e ->
       prerr_endline
-        ("Games could not show " ^ path ^ ": " ^ Haiku.error_to_string e)
+        ("Games could not show " ^ path ^ ": " ^ Files.error_to_string e)
 
 (* A console game out of the library, and its file into the Trash, which can
    put it back. *)
@@ -571,12 +569,12 @@ let move_to_trash m (g : G.Game.t) =
     (List.filter (fun (other : G.Game.t) ->
          not (String.equal other.path g.path)));
   save m;
-  match Haiku.Trash.move g.path with
+  match Files.trash g.path with
   | Ok () -> ()
   | Error e ->
       prerr_endline
         ("Games could not move " ^ g.path ^ " to the Trash: "
-       ^ Haiku.error_to_string e)
+       ^ Files.error_to_string e)
 
 (* The player's Controls window, brought to the front when it is open. *)
 let controls m ~console =
@@ -588,7 +586,8 @@ let controls m ~console =
     match Program.start ~arguments (player m.folders) with
     | Ok () -> ()
     | Error e ->
-        alert ("Games could not open its controls: " ^ Program.error_to_string e)
+        Dialog.tell ~kind:Stop
+          ("Games could not open its controls: " ^ Program.error_to_string e)
 
 let picture (n : G.Game.native) (g : G.Game.t) name =
   if List.mem name n.pictures then Some (Filename.concat g.path name) else None
@@ -1048,9 +1047,9 @@ let games m =
   in
   let shortcuts =
     [
-      (Window.Escape, back);
-      (Command Left_arrow, back);
-      (Command Right_arrow, forward);
+      (Key.Escape, back);
+      (Command Left, back);
+      (Command Right, forward);
       (Command (Char 'f'), fun () -> View.focus search);
       (Command (Char 'o'), add);
       (Command (Char 't'), on_current remove);
@@ -1128,9 +1127,9 @@ let () =
   (match
      G.Cartridge.move
        {
-         settings = Haiku.Folder.find Settings;
-         data = Haiku.Folder.find Data;
-         cache = Haiku.Folder.find Cache;
+         settings = Files.folder Settings;
+         data = Files.folder Data;
+         cache = Files.folder Cache;
        }
        ~game_type
    with
@@ -1237,7 +1236,7 @@ let () =
               match add_games m paths with
               | g :: _ -> play m g
               | [] ->
-                  alert
+                  Dialog.tell ~kind:Stop
                     (Printf.sprintf "%s is not a game Games plays."
                        (String.concat ", " (List.map Filename.basename paths)))));
       R.create_effect (fun () -> publish_installed f (R.get native));

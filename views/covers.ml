@@ -88,7 +88,7 @@ let lines ~em ~wide title =
   if width title <= wide then [ line title ]
   else List.map line (break (String.length title - 1))
 
-let black = Drawing.Rgb (Color.rgb ~red:0 ~green:0 ~blue:0)
+let black = Drawing.Rgb Color.black
 let muted : Drawing.color = Mixed (Document_text, Document, 0.4)
 
 let draw_box plan ~(read : ?height:float -> string -> Drawing.picture option)
@@ -285,7 +285,7 @@ let make ~covers ~selected ~on_select ~on_open ?(on_delete = fun _ -> ())
         | End -> go (fun _ last -> last)
         | Enter -> chosen on_open
         | Delete -> chosen on_delete
-        | Page_up | Page_down | Backspace | Typed _ | Command _ -> ())
+        | Page_up | Page_down | Escape | Backspace | Char _ | Command _ -> ())
       ()
   in
   let count =
