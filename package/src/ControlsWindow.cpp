@@ -3,7 +3,7 @@
 #include <Application.h>
 #include <Box.h>
 #include <Button.h>
-#include <CardLayout.h>
+#include <GroupView.h>
 #include <LayoutBuilder.h>
 #include <MenuField.h>
 #include <MenuItem.h>
@@ -64,10 +64,9 @@ ControlsWindow::ControlsWindow(Input& input, bool alone)
 	fPadName = new BStringView("pad", "");
 	fController = new ControllerView();
 
-	// A list for each console: its buttons, each with its field.
-	BView* pages = new BView("pages", 0);
-	fPages = new BCardLayout();
-	pages->SetLayout(fPages);
+	// A list for each console: its buttons, each with its field. Only the
+	// console's shown, so that the window is sized to its list alone.
+	BGroupView* pages = new BGroupView("pages", B_VERTICAL, 0);
 	for (int s = 0; s < SystemCount(); s++) {
 		const System& system = Systems()[s];
 		BLayoutBuilder::Grid<> grid(B_USE_SMALL_SPACING, B_USE_SMALL_SPACING);
@@ -93,7 +92,8 @@ ControlsWindow::ControlsWindow(Input& input, bool alone)
 			grid.Add(name, column, i % rows).Add(field, column + 1, i % rows);
 		}
 		grid.AddGlue(0, rows);
-		fPages->AddView(grid.View());
+		fPage[s].view = grid.View();
+		pages->AddChild(fPage[s].view);
 	}
 	BBox* buttons = new BBox("buttons");
 	buttons->SetLabel("Gameplay buttons");
@@ -200,13 +200,18 @@ ControlsWindow::MessageReceived(BMessage* message)
 void
 ControlsWindow::SelectSystem(int index)
 {
+	// Hidden of itself, not for the window's being hidden yet: Show() and
+	// Hide() count.
+	for (int s = 0; s < SystemCount(); s++) {
+		BView* view = fPage[s].view;
+		if (s == index && view->IsHidden(view))
+			view->Show();
+		else if (s != index && !view->IsHidden(view))
+			view->Hide();
+	}
 	fSystem = index;
-	fPages->SetVisibleItem(index);
 	fController->SetSystem(&Systems()[index]);
 	Refresh();
-	// The card layout keeps the size it measured while this console's page
-	// was hidden, smaller than its buttons: the page, labelled, says its own.
-	fPages->Owner()->SetExplicitMinSize(fPages->VisibleItem()->MinSize());
 }
 
 

@@ -11,7 +11,6 @@
 #include "Input.h"
 
 class BButton;
-class BCardLayout;
 class BMenuField;
 class BStringView;
 class ControllerView;
@@ -30,6 +29,7 @@ public:
 private:
 	// A console's list: a field for each of libretro's joypad buttons it has.
 	struct Page {
+		BView* view = nullptr;  // shown while its console is chosen
 		BButton* fields[kRetroButtonCount] = {};
 	};
 
@@ -45,6 +45,5 @@ private:
 	BMenuField* fSystemField;
 	ControllerView* fController;
 	BStringView* fPadName;
-	BCardLayout* fPages;
 	std::vector<Page> fPage;
 };
