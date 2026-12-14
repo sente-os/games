@@ -1410,10 +1410,14 @@ let games m =
                   (match source () with
                   | Console c -> R.set set_settings_emulator c.emulator
                   | All | Native -> ());
-                  R.set set_settings_shown true)
+                  if R.get settings_shown then Window.to_front settings_shown
+                  else R.set set_settings_shown true)
     program_menu=[
                    <Menu.Item
-                     on_click=(fun () -> R.set set_repositories_shown true)>
+                     on_click=(fun () ->
+                                  if R.get repositories_shown then
+                                    Window.to_front repositories_shown
+                                  else R.set set_repositories_shown true)>
                      "Repositories…"
                    </Menu.Item>;
                  ]
