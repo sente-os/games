@@ -1065,10 +1065,11 @@ let settings_window m ~emulator ~set_emulator ~close =
   in
   let controller console =
     let c () = (R.get console : G.Console.t) in
-    <Tile icon=(console_icon (c ())) on_click=ignore>
+    <Tile icon=(picture ("controllers/" ^ (c ()).id ^ ".png")) on_click=ignore>
       <Row>
-        <Tile.Name>(c ()).name</Tile.Name>
-        <Glue />
+        <Column spacing=No_spacing>
+          <Tile.Name>((c ()).name ^ " controller")</Tile.Name>
+        </Column>
         <Button on_click=(fun () -> controls m ~console:(Some (c ())))>
           "Controls…"
         </Button>
