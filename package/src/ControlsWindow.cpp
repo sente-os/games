@@ -13,6 +13,8 @@
 
 #include <string.h>
 
+#include <algorithm>
+
 #include "ControllerView.h"
 #include "Systems.h"
 
@@ -70,8 +72,11 @@ ControlsWindow::ControlsWindow(Input& input, bool alone)
 		const System& system = Systems()[s];
 		BLayoutBuilder::Grid<> grid(B_USE_SMALL_SPACING, B_USE_SMALL_SPACING);
 		grid.SetInsets(B_USE_DEFAULT_SPACING);
-		// Two columns: the pad's directions and Start, then its buttons.
-		int rows = (system.buttonCount + 1) / 2;
+		// Two columns, the pad's directions and Start, then its buttons; more
+		// for a pad of many, no column longer than six, so that the window
+		// fits a screen 540 tall.
+		int columns = std::max(2, (system.buttonCount + 5) / 6);
+		int rows = (system.buttonCount + columns - 1) / columns;
 		for (int i = 0; i < system.buttonCount; i++) {
 			const SystemButton& button = system.buttons[i];
 			BString label;
@@ -84,7 +89,7 @@ ControlsWindow::ControlsWindow(Input& input, bool alone)
 			field->SetExplicitMinSize(BSize(em * 8, B_SIZE_UNSET));
 			field->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
 			fPage[s].fields[button.retroID] = field;
-			int column = i < rows ? 0 : 2;
+			int column = i / rows * 2;
 			grid.Add(name, column, i % rows).Add(field, column + 1, i % rows);
 		}
 		grid.AddGlue(0, rows);
@@ -143,6 +148,15 @@ ControlsWindow::QuitRequested()
 	}
 	Hide();
 	return false;  // the app quits it
+}
+
+
+// Grown for a console of many buttons, it is kept all on the screen.
+void
+ControlsWindow::FrameResized(float width, float height)
+{
+	BWindow::FrameResized(width, height);
+	MoveOnScreen(B_MOVE_IF_PARTIALLY_OFFSCREEN);
 }
 
 

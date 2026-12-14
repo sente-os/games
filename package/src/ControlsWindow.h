@@ -24,6 +24,7 @@ public:
 	void ShowSystem(const char* id);  // nullptr leaves it as it is
 
 	bool QuitRequested() override;
+	void FrameResized(float width, float height) override;
 	void MessageReceived(BMessage* message) override;
 
 private:
