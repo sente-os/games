@@ -3,6 +3,7 @@ module R = Guitype.Reactive
 module Icon = Guitype.Icon
 module Drawing = Guitype.Drawing
 module Canvas = Guitype.Canvas
+module Empty = Guitype.Empty
 module Pages = Guitype.Pages
 module Scroll = Guitype.Scroll
 
@@ -178,20 +179,6 @@ let draw_cover plan ~read ~lines ~selected i (c : _ cover) =
         ])
   @ [ Drawing.area cell (Some c.value) ]
 
-let draw_empty { title; hint } ({ width; height; em; _ } : Drawing.size) =
-  let middle = height /. 2. in
-  let says ?bold size y text =
-    Drawing.text ~align:Center ?bold ~within:width muted ~size
-      { x = width /. 2.; y }
-      text
-  in
-  [
-    Drawing.fill Document
-      (Drawing.rounded { left = 0.; top = 0.; right = width; bottom = height });
-    says ~bold:true (em *. 1.3) (middle -. em) title;
-    says em (middle +. em) hint;
-  ]
-
 let drawn { tall; gap; _ } ({ top; bottom; _ } : Drawing.rect) =
   let row y = Float.to_int (Float.floor ((y -. gap) /. (tall +. gap))) in
   let more = bottom -. top in
@@ -295,10 +282,9 @@ let make ~covers ~selected ~on_select ~on_open ?(on_delete = fun _ -> ())
       ignore (R.get count : int);
       if R.get at_end then R.untrack on_end);
   let nothing =
-    Canvas.make ~width:(Const 20.)
-      ~height:(Const (fun _ -> 6.))
-      ~grows:(Const Both)
-      ~draw:(Const (fun size -> draw_empty (R.get empty) size))
+    Empty.make ~document:(Const true)
+      ~title:(Derived (fun () -> (R.get empty).title))
+      ~hint:(Derived (fun () -> (R.get empty).hint))
       ()
   in
   Pages.make
