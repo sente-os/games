@@ -82,9 +82,8 @@ let write_cover path cover =
     match Haiku.Thumbnail.set path ~picture:cover with
     | Ok () -> ()
     | Error e ->
-        prerr_endline
-          ("Games could not give " ^ path ^ " its cover: "
-         ^ Haiku.error_to_string e)
+        Logging.warn (fun m ->
+            m "could not give %s its cover: %s" path (Haiku.error_to_string e))
 
 (* The game's details on its file, for Tracker; the library keeps them
    too, so a file that takes none is only less useful in Tracker. *)
@@ -224,8 +223,8 @@ let save m =
   with
   | Ok () -> ()
   | Error e ->
-      prerr_endline
-        ("Games could not keep its library: " ^ Haiku.error_to_string e)
+      Logging.warn (fun m ->
+          m "could not keep the library: %s" (Haiku.error_to_string e))
 
 let display m g = G.Game_settings.display (R.get m.game_settings) g
 
@@ -238,8 +237,8 @@ let set_display m g display =
   with
   | Ok () -> ()
   | Error e ->
-      prerr_endline
-        ("Games could not keep its games' settings: " ^ Haiku.error_to_string e)
+      Logging.warn (fun m ->
+          m "could not keep the games' settings: %s" (Haiku.error_to_string e))
 
 let find m path =
   List.find_opt
@@ -307,9 +306,9 @@ let offered () =
           else [])
         repositories
   | Error e ->
-      prerr_endline
-        ("Games could not read what can be installed: "
-        ^ Package_kit.error_to_string e);
+      Logging.warn (fun m ->
+          m "could not read what can be installed: %s"
+            (Package_kit.error_to_string e));
       []
 
 let reload_native m =
@@ -559,8 +558,8 @@ let show_in_tracker m (g : G.Game.t) =
   match Files.reveal path with
   | Ok () -> ()
   | Error e ->
-      prerr_endline
-        ("Games could not show " ^ path ^ ": " ^ Files.error_to_string e)
+      Logging.warn (fun m ->
+          m "could not show %s: %s" path (Files.error_to_string e))
 
 (* A console game out of the library, and its file into the Trash, which can
    put it back. *)
@@ -572,9 +571,9 @@ let move_to_trash m (g : G.Game.t) =
   match Files.trash g.path with
   | Ok () -> ()
   | Error e ->
-      prerr_endline
-        ("Games could not move " ^ g.path ^ " to the Trash: "
-       ^ Files.error_to_string e)
+      Logging.warn (fun m ->
+          m "could not move %s to the Trash: %s" g.path
+            (Files.error_to_string e))
 
 (* The player's Controls window, brought to the front when it is open. *)
 let controls m ~console =
@@ -1127,6 +1126,7 @@ let games m =
   </Window>
 
 let () =
+  Log.setup ();
   (* Before Games' folders are made, which would say it has them already. *)
   (match
      G.Cartridge.move
@@ -1139,9 +1139,9 @@ let () =
    with
   | Ok () -> ()
   | Error e ->
-      prerr_endline
-        ("Games could not take over Cartridge's files: "
-       ^ Haiku.error_to_string e));
+      Logging.warn (fun m ->
+          m "could not take over Cartridge's files: %s"
+            (Haiku.error_to_string e)));
   let f = folders () in
   Eio_main.run @@ fun _env ->
   let library, moved = load_library f in
@@ -1191,8 +1191,9 @@ let () =
        with
       | Ok () -> ()
       | Error e ->
-          prerr_endline
-            ("Games could not install its file type: " ^ Haiku.error_to_string e));
+          Logging.warn (fun m ->
+              m "could not install the games' file type: %s"
+                (Haiku.error_to_string e)));
       let library, set_library = R.create_signal library in
       let native, set_native = R.create_signal native in
       let changing, set_changing = R.create_signal None in
@@ -1265,14 +1266,16 @@ let () =
           App.fork (fun () ->
               match G.Catalogue.fetch ~url ~cache:catalogue with
               | Error (`Download why) ->
-                  prerr_endline ("Games could not fetch the catalogue: " ^ why)
+                  Logging.warn (fun m ->
+                      m "could not fetch the catalogue: %s" why)
               | Ok () ->
                   (match Package_kit.refresh repository_name with
                   | Ok () -> ()
                   | Error e ->
-                      prerr_endline
-                        ("Games could not refresh the repository: "
-                        ^ Package_kit.error_to_string e));
+                      Logging.warn (fun m ->
+                          m "could not refresh the repository %s: %s"
+                            repository_name
+                            (Package_kit.error_to_string e)));
                   reload_native m)
       | None, _ | Some _, Some _ -> ());
       games m)

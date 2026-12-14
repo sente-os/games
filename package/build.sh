@@ -42,7 +42,7 @@ if grep -q GetDeviceIDs /boot/system/develop/headers/os/device/Joystick.h; then
 fi
 g++ -O2 -Wall -std=c++17 $IDS -o "$PLAYER" Player.cpp Emulator.cpp Hardware.cpp GameWindow.cpp \
 	GameView.cpp Input.cpp ControlsWindow.cpp ControllerView.cpp Library.cpp \
-	Attributes.cpp Systems.cpp -lbe -lmedia -ldevice -ltranslation \
+	Attributes.cpp Systems.cpp Log.cpp -lbe -lmedia -ldevice -ltranslation \
 	>> "$WORK/build.log" 2>&1
 rc -o "$WORK/Player.rsrc" Player.rdef
 xres -o "$PLAYER" "$WORK/Player.rsrc"

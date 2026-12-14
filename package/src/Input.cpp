@@ -16,6 +16,7 @@
 
 #include <algorithm>
 
+#include "Log.h"
 #include "Systems.h"
 #include "libretro.h"
 
@@ -544,7 +545,7 @@ Input::OpenPads()
 		}
 		BString name;
 		pad->GetControllerName(&name);
-		fprintf(stderr, "Player %d's game pad: %s (%s)\n", player + 1,
+		Log(LOG_INFO, "player %d's game pad: %s (%s)", player + 1,
 			name.String(), device);
 		fPad[player] = pad;
 		fPadDevice[player] = device;
