@@ -4,8 +4,7 @@ type t = {
   extensions : string list;
   database : string;
   thumbnails : string;
-  emulator : string;
-  core : string;
+  emulator : Emulator.t;
 }
 
 let all =
@@ -16,8 +15,7 @@ let all =
       extensions = [ "md"; "gen"; "bin" ];
       database = "MD";
       thumbnails = "Sega_-_Mega_Drive_-_Genesis";
-      emulator = "Genesis Plus GX";
-      core = "genesis_plus_gx_libretro";
+      emulator = Emulator.genesis_plus_gx;
     };
     {
       id = "sms";
@@ -25,8 +23,7 @@ let all =
       extensions = [ "sms" ];
       database = "SMS";
       thumbnails = "Sega_-_Master_System_-_Mark_III";
-      emulator = "Genesis Plus GX";
-      core = "genesis_plus_gx_libretro";
+      emulator = Emulator.genesis_plus_gx;
     };
     {
       id = "gg";
@@ -34,8 +31,7 @@ let all =
       extensions = [ "gg" ];
       database = "GG";
       thumbnails = "Sega_-_Game_Gear";
-      emulator = "Genesis Plus GX";
-      core = "genesis_plus_gx_libretro";
+      emulator = Emulator.genesis_plus_gx;
     };
     {
       id = "nes";
@@ -43,8 +39,7 @@ let all =
       extensions = [ "nes" ];
       database = "NES";
       thumbnails = "Nintendo_-_Nintendo_Entertainment_System";
-      emulator = "FCEUmm";
-      core = "fceumm_libretro";
+      emulator = Emulator.fceumm;
     };
     {
       id = "n64";
@@ -52,8 +47,7 @@ let all =
       extensions = [ "z64"; "n64"; "v64" ];
       database = "N64";
       thumbnails = "Nintendo_-_Nintendo_64";
-      emulator = "Mupen64Plus-Next";
-      core = "mupen64plus_next_libretro";
+      emulator = Emulator.mupen64plus_next;
     };
   ]
 
@@ -69,17 +63,10 @@ let of_file path =
       in
       List.find_opt (fun c -> List.mem extension c.extensions) all
 
-(* The player's places for a core, as Emulator.cpp has them: the user's, then
-   the system's, each the non-packaged one first. *)
-let core_folders =
-  [
-    "/boot/home/config/non-packaged/add-ons/libretro";
-    "/boot/home/config/add-ons/libretro";
-    "/boot/system/non-packaged/add-ons/libretro";
-    "/boot/system/add-ons/libretro";
-  ]
+let of_emulator e = List.filter (fun c -> Emulator.equal c.emulator e) all
 
-let installed c =
-  List.exists
-    (fun folder -> Sys.file_exists (Filename.concat folder (c.core ^ ".so")))
-    core_folders
+let names consoles =
+  match List.rev_map (fun c -> c.name) consoles with
+  | [] -> ""
+  | last :: [] -> last
+  | last :: others -> String.concat ", " (List.rev others) ^ " and " ^ last

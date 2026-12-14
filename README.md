@@ -23,7 +23,10 @@ pkgman add-repo https://pkg.getsente.io/airos/arm64
 pkgman install games
 ```
 
-A console's emulator is installed as its first game is played. Each release
-has Games and the emulators for both systems, to install without the
-repository: `pkgman install ./games-*.hpkg`, and the emulators wanted beside
-it.
+Games needs nothing else: its Emulators and PC games list what Sente's
+repository has, each installed from its page, and a game whose emulator is
+missing has Install where Play would be. Each release has Games and the
+emulators for both systems, to install without the repository:
+`pkgman install ./games-*.hpkg`, and the emulators wanted beside it. Games then
+adds Sente's repository the first time it runs, for the rest; Repositories…, in
+its Games menu, turns it off and on.

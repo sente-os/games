@@ -45,7 +45,7 @@ let emulators () =
   in
   let consoles =
     List.sort_uniq String.compare
-      (List.map (fun (c : G.Console.t) -> c.core) G.Console.all)
+      (List.map (fun (c : G.Console.t) -> c.emulator.package) G.Console.all)
   in
   Alcotest.check strings "the player's, the consoles'" consoles
     (List.sort_uniq String.compare cores);
@@ -280,15 +280,53 @@ let available () =
         (Printf.sprintf "program\tgames/%s\nsignature\tx\n" package))
     [ "julius"; "vcmi"; "half_life" ];
   let games = G.Catalogue.read ~folder:dir ~programs:dir in
-  let check what expected offered =
+  let check what expected repository =
     Alcotest.check strings what expected
-      (List.map G.Game.title (G.Catalogue.available ~offered games))
+      (List.map G.Game.title (G.Catalogue.available repository games))
   in
-  check "what is installed stays, offered or not" [ "julius" ] [];
-  check "what is offered shows" [ "julius"; "vcmi" ] [ "vcmi"; "dune" ];
+  check "what is installed stays, offered or not" [ "julius" ] (Enabled []);
+  check "what is offered shows" [ "julius"; "vcmi" ]
+    (Enabled [ "vcmi"; "dune" ]);
   check "both"
     [ "julius"; "vcmi"; "half_life" ]
+    (Enabled [ "julius"; "vcmi"; "half_life" ]);
+  check "all of the catalogue while the repository is disabled"
     [ "julius"; "vcmi"; "half_life" ]
+    Disabled
+
+let console_names () =
+  let names ids = G.Console.names (List.map console ids) in
+  Alcotest.check Alcotest.string "none" "" (names []);
+  Alcotest.check Alcotest.string "one" "NES" (names [ "nes" ]);
+  Alcotest.check Alcotest.string "two" "NES and Nintendo 64"
+    (names [ "nes"; "n64" ]);
+  Alcotest.check Alcotest.string "three, as a sentence lists them"
+    "Mega Drive, Master System and Game Gear"
+    (names [ "md"; "sms"; "gg" ])
+
+let repository () =
+  let offers what expected repository package =
+    Alcotest.(check bool) what expected (G.Repository.offers repository package)
+  in
+  offers "what it has" true (Enabled [ "julius"; "vcmi" ]) "vcmi";
+  offers "not what it lacks" false (Enabled [ "julius" ]) "vcmi";
+  offers "nothing before its cache is fetched" false (Enabled []) "julius";
+  offers "nothing while disabled" false Disabled "julius"
+
+(* Each emulator plays some console's games, and each console's emulator is
+   one Games knows, so the sidebar and the emulators' pages agree. *)
+let emulators_consoles () =
+  List.iter
+    (fun (e : G.Emulator.t) ->
+      Alcotest.(check bool)
+        (e.name ^ " plays a console's games")
+        true
+        (not (List.is_empty (G.Console.of_emulator e))))
+    G.Emulator.all;
+  Alcotest.check strings "Genesis Plus GX's" [ "md"; "sms"; "gg" ]
+    (List.map
+       (fun (c : G.Console.t) -> c.id)
+       (G.Console.of_emulator G.Emulator.genesis_plus_gx))
 
 let thumbnails () =
   Alcotest.check Alcotest.string "libretro's URL"
@@ -492,6 +530,10 @@ let () =
           Alcotest.test_case "the library file" `Quick messages;
           Alcotest.test_case "the catalogue" `Quick catalogue;
           Alcotest.test_case "what can be installed" `Quick available;
+          Alcotest.test_case "Sente's repository" `Quick repository;
+          Alcotest.test_case "consoles named in a sentence" `Quick console_names;
+          Alcotest.test_case "each emulator's consoles" `Quick
+            emulators_consoles;
           Alcotest.test_case "thumbnails" `Quick thumbnails;
           Alcotest.test_case "players" `Quick players;
           Alcotest.test_case "play time" `Quick played;

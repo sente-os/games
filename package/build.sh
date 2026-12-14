@@ -1,15 +1,14 @@
 #!/bin/bash
-NAME=games VERSION=0.4 REVISION=43
+NAME=games VERSION=0.4 REVISION=44
 SUMMARY="Games, which plays console and PC games"
 DESCRIPTION="Plays Mega Drive, Master System and Game Gear games with the \
-Genesis Plus GX core, NES games with the FCEUmm core and Nintendo 64 games \
-with the Mupen64Plus-Next core, each installed as its games are first \
-played, from a library of their covers and descriptions: in a window or full \
-screen, from the keyboard or game pads such as the PlayStation 4 controller, \
-each button set in its Controls window. The library also offers the PC games \
-of Sente's repository, such as Caesar III, each with its page, installed \
-when first played, and writes each game's details on its file, for Tracker's \
-columns and queries."
+Genesis Plus GX emulator, NES games with FCEUmm and Nintendo 64 games with \
+Mupen64Plus-Next, from a library of their covers and descriptions: in a window \
+or full screen, from the keyboard or game pads such as the PlayStation 4 \
+controller, each button set in its Controls window. The library offers the \
+emulators and the PC games of Sente's repository, such as Caesar III, each \
+with its page and installed from it, and writes each game's details on its \
+file, for Tracker's columns and queries."
 LICENSE="MIT;MPL v2.0" COPYRIGHT="2026 Sente"
 HOMEPAGE="https://getsente.io"
 . "$(dirname "$0")/../lib.sh"
@@ -56,9 +55,18 @@ mimeset -f "$PLAYER"
 cp -R data/background.jpg data/games.tsv data/controllers data/consoles data/native.hvif \
 	data/icons.txt "$STAGE$PREFIX/data/Games/"
 
+# Sente's repository for this system, which Games sets up the first time it
+# runs without it: its emulators and PC games come from there, however Games
+# itself was installed.
+SYSTEM=haiku
+if ls /boot/system/packages/airos_release-*.hpkg > /dev/null 2>&1; then
+	SYSTEM=airos
+fi
+echo "https://pkg.getsente.io/$SYSTEM/$ARCH" > "$STAGE$PREFIX/data/Games/repository"
+
 MENU=$STAGE$PREFIX/data/deskbar/menu/Applications
 mkdir -p "$MENU"
 ln -s ../../../../apps/Games "$MENU/Games"
 # The emulators are packages of their own (ports/), released beside Games and
-# installed as their games are first played.
+# installed from its library.
 create_package lib:libcurl

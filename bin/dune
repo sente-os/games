@@ -1,5 +1,5 @@
 (executable
  (name main)
- (libraries games guitype views package_kit eio eio.unix eio_main logs)
+ (libraries games guitype views package_kit eio eio.unix eio_main logs mtime)
  (preprocess
   (pps ppx_guitype)))

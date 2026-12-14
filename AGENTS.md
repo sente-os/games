@@ -21,11 +21,13 @@ They run on any system: what only Haiku has is stubs elsewhere
 ## Layout
 
 ```
-games/        what it knows of games: consoles, the library, the catalogue
-package_kit/  Package Kit for OCaml, which installs native games: a copy of
-              Bento's, changed there first
+games/        what it knows of games: consoles, emulators, the library, the
+              catalogue, Sente's repository
+package_kit/  Package Kit for OCaml, which installs native games and
+              emulators: a copy of Bento's, changed there first
 views/        covers, galleries and banners its pages are made of
-bin/          the library's window
+bin/          the library's window, and its Repositories window, Bento's,
+              changed there first
 test/         tests
 package/      its package's build and icons; src/, the player
 ```
@@ -33,9 +35,20 @@ package/      its package's build and icons; src/, the player
 ## Rules
 
 - A console is an entry in `games/console.ml`, one with its pad's buttons in
-  the player's `package/src/Systems.cpp`, and its libretro core's recipe in
-  `package/ports/`, which Games' release builds and releases beside it. Games
-  does not require a core: it installs one as its games are first played.
+  the player's `package/src/Systems.cpp`, and its emulator in
+  `games/emulator.ml`: a libretro core whose recipe is in `package/ports/`,
+  which Games' release builds and releases beside it.
+- Games requires no emulator and no game. It lists every emulator and every
+  native game Sente's repository has, installed or not, each with a page that
+  installs or uninstalls it, and plays what is installed, however it came: from
+  the repository, a package file or by hand. It looks again every few seconds,
+  as Haiku tells a program nothing of a package installed elsewhere.
+- What is not installed comes from Sente's repository alone. Games' package
+  carries its address for the system it was built on (`data/Games/repository`),
+  and Games adds the repository the first time it runs without it, unless the
+  person disabled it; Repositories…, in the Games menu, enables, disables,
+  adds and deletes repositories as Bento's does. While Sente's is disabled,
+  what is not installed stays listed and cannot be installed.
 - Games is the one place for games and keeps their files in its own folders,
   in `~/config/non-packaged/data/Games`: ROMs and the original games' files in
   `Games/`, saves and states in `saves/`.
@@ -43,9 +56,9 @@ package/      its package's build and icons; src/, the player
   `Player <system> <path>`, copied under the game's name, as Deskbar names a
   process by its file.
 - A native game's package puts its program in `data/Games/games/<package>`,
-  where Games looks for it, and it shows nowhere else. Games shows it only
-  while the repository has that package or it is installed. Its page is read from
-  the repository's `games/`, and it is installed by its page's button.
+  where Games looks for it, and it shows nowhere else. Its page is read from
+  the repository's `games/`; while the repository is enabled, a game it has no
+  package of for this computer, and that is not installed, is left out.
 - Each ROM carries `Game:` attributes and the type
   `application/x-vnd.sente-game`. BFS indexes no time attribute, so
   `Game:Played` is an int64.

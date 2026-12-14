@@ -1,8 +1,7 @@
 (** The consoles Games plays, each with a libretro core in the player: what its
     files are called, and where the database and libretro's thumbnails know its
     games, and which emulator plays them. The player keeps the same table with
-    each pad's buttons; a console is added to both, with its core's package,
-    which Games releases beside itself (package/ports). *)
+    each pad's buttons; a console is added to both, with its emulator. *)
 
 type t = private {
   id : string;  (** In the library and the player's arguments: ["md"]. *)
@@ -10,10 +9,7 @@ type t = private {
   extensions : string list;  (** Its files', lower case, without the dot. *)
   database : string;  (** Its system in OpenVGDB, as games.tsv has it. *)
   thumbnails : string;  (** Its repository at github.com/libretro-thumbnails. *)
-  emulator : string;  (** Its libretro core, as the user reads it. *)
-  core : string;
-      (** Its core's package, which puts [core ^ ".so"] in [add-ons/libretro],
-          where the player looks for it. *)
+  emulator : Emulator.t;  (** What plays its games. *)
 }
 
 val all : t list
@@ -27,6 +23,10 @@ val of_file : string -> t option
 
 val equal : t -> t -> bool
 
-val installed : t -> bool
-(** [installed console] is whether its core is in one of the folders the player
-    looks in. *)
+val names : t list -> string
+(** [names consoles] is their names as a sentence lists them:
+    ["Mega Drive, Master System and Game Gear"]. *)
+
+val of_emulator : Emulator.t -> t list
+(** [of_emulator emulator] is the consoles whose games [emulator] plays, in the
+    order of {!all}. *)
