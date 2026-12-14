@@ -217,6 +217,10 @@ type model = {
   set_repositories : Package_kit.repository list R.setter;
   repository : G.Repository.t R.accessor;  (** Sente's, among them or not. *)
   set_repository : G.Repository.t R.setter;
+  packages : Package_kit.package list R.accessor;
+      (** What Sente's repository offers and what is installed: what an
+          emulator's side of the settings says of it. *)
+  set_packages : Package_kit.package list R.setter;
   emulators : G.Emulator.t list R.accessor;  (** Those installed. *)
   set_emulators : G.Emulator.t list R.setter;
   status : Repositories.status R.accessor;
@@ -337,14 +341,27 @@ let catalogue_folder f ~url =
   | None -> Filename.concat f.cache "Catalogue"
 
 (* Everything Games knows of what is installed and what can be: the
-   repositories, Sente's catalogue and the emulators. *)
+   repositories, Sente's catalogue, the packages and the emulators. *)
 let reload m =
+  let repositories, installed =
+    Eio_unix.run_in_systhread (fun () ->
+        (Package_kit.repositories (), Package_kit.installed ()))
+  in
   let repositories =
-    match Eio_unix.run_in_systhread Package_kit.repositories with
+    match repositories with
     | Ok repositories -> repositories
     | Error e ->
         Logging.warn (fun m ->
             m "could not read the repositories: %s"
+              (Package_kit.error_to_string e));
+        []
+  in
+  let installed =
+    match installed with
+    | Ok installed -> installed
+    | Error e ->
+        Logging.warn (fun m ->
+            m "could not read what is installed: %s"
               (Package_kit.error_to_string e));
         []
   in
@@ -365,6 +382,11 @@ let reload m =
   in
   R.set m.set_repositories repositories;
   R.set m.set_repository repository;
+  R.set m.set_packages
+    (installed
+    @ Option.fold ~none:[]
+        ~some:(fun (r : Package_kit.repository) -> r.packages)
+        sente);
   R.set m.set_emulators (List.filter G.Emulator.installed G.Emulator.all);
   R.set m.set_native
     (G.Catalogue.available repository
@@ -1026,16 +1048,15 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
   </Scroll>
 
 (* Games' settings, laid out as its library is: every emulator Games
-   supports on the left, as the library has its consoles, and the one chosen
-   on the right, as a device is set up: installed or not, then the
-   controllers of each console it plays. A console's controls are still the
-   player's own window, opened from here. *)
+   supports on the left, as Haiku's Input lists its devices, and the one
+   chosen on the right as Bento shows a package, then its consoles'
+   controllers as Bento's cards. A controller's card opens the player's
+   Controls for it until guitype reads game pads. *)
 let settings_window m ~emulator ~set_emulator ~close =
-  let picture name = Icon.Picture (Filename.concat m.folders.data name) in
-  let console_icon (c : G.Console.t) = picture ("consoles/" ^ c.id ^ ".png") in
+  let data_file name = Filename.concat m.folders.data name in
   let emulator_icon (e : G.Emulator.t) =
     match G.Console.of_emulator e with
-    | c :: _ -> console_icon c
+    | c :: _ -> Icon.Picture (data_file ("consoles/" ^ c.id ^ ".png"))
     | [] -> Icon.File (player m.folders)
   in
   let lines () =
@@ -1046,18 +1067,31 @@ let settings_window m ~emulator ~set_emulator ~close =
          G.Emulator.all
   in
   let e () = (R.get emulator : G.Emulator.t) in
+  let consoles () = G.Console.of_emulator (e ()) in
+  let package () =
+    List.find_opt
+      (fun (p : Package_kit.package) -> String.equal p.name (e ()).package)
+      (R.get m.packages)
+  in
+  let given f =
+    match Option.fold ~none:[] ~some:f (package ()) with
+    | [] -> "Not given"
+    | items -> String.concat ", " items
+  in
   let changing () =
     match R.get m.changing with
     | Some c when String.equal c.package (e ()).package -> Some c.change
     | Some _ | None -> None
   in
   let is_installed () = has_emulator m (e ()) in
+  (* Beside its button, as Bento says how a change is going: what is
+     happening, or why it cannot be installed. *)
   let state () =
     match changing () with
     | Some Package_kit.Uninstall -> "Uninstalling…"
     | Some (Install | Update) -> "Installing…"
-    | None when is_installed () -> "Installed"
-    | None -> not_installed m (e ()).package ~text:"Not installed"
+    | None when is_installed () || installable m (e ()).package -> ""
+    | None -> not_installed m (e ()).package ~text:""
   in
   let on_click () =
     if is_installed () then uninstall_emulator m (e ())
@@ -1065,20 +1099,17 @@ let settings_window m ~emulator ~set_emulator ~close =
   in
   let controller console =
     let c () = (R.get console : G.Console.t) in
-    <Tile icon=(picture ("controllers/" ^ (c ()).id ^ ".png")) on_click=ignore>
-      <Row>
-        <Column spacing=No_spacing>
-          <Tile.Name>((c ()).name ^ " controller")</Tile.Name>
-        </Column>
-        <Button on_click=(fun () -> controls m ~console:(Some (c ())))>
-          "Controls…"
-        </Button>
-      </Row>
+    <Tile
+      icon=(Icon.Picture (data_file ("controllers/" ^ (c ()).id ^ ".png")))
+      on_click=(fun () -> controls m ~console:(Some (c ())))>
+      <Tile.Name>((c ()).name ^ " controller")</Tile.Name>
+      <Tile.Text>"Players 1 and 2"</Tile.Text>
+      <Tile.Text>"Keyboard or game pad"</Tile.Text>
     </Tile>
   in
   <Window
     title="Games settings"
-    size=(56., 30.)
+    size=(64., 36.)
     margin=No_spacing
     shortcuts=[ (Key.Escape, close) ]
     on_close=close>
@@ -1090,31 +1121,58 @@ let settings_window m ~emulator ~set_emulator ~close =
       />
       <Separator />
       <Scroll border=false>
-        <Column margin=Window_spacing>
-          <Tile icon=(emulator_icon (e ())) on_click=ignore>
-            <Row>
-              <Column spacing=No_spacing>
-                <Tile.Name>(e ()).name</Tile.Name>
-                <Tile.Text>
-                  ("Plays " ^ G.Console.names (G.Console.of_emulator (e ())))
-                </Tile.Text>
-                <Tile.Text>(state ())</Tile.Text>
-              </Column>
-              <Button
-                enabled=(Option.is_none (changing ())
-                        && (is_installed () || installable m (e ()).package))
-                on_click>
-                (if is_installed () then "Uninstall" else "Install")
-              </Button>
-            </Row>
-          </Tile>
-          <Separator label="Controllers" />
+        <Banner
+          background=(Some (data_file "background.jpg"))
+          icon=(Some (emulator_icon (e ())))>
+          (e ()).name
+        </Banner>
+        <Column margin=Window_spacing spacing=(Ems 1.)>
+          <Row>
+            <Label>("Plays " ^ G.Console.names (consoles ()))</Label>
+            <Glue />
+            <Label>(state ())</Label>
+            <Button
+              enabled=(Option.is_none (changing ())
+                      && (is_installed () || installable m (e ()).package))
+              on_click>
+              (if is_installed () then "Uninstall" else "Install")
+            </Button>
+          </Row>
+          <Separator />
+          <Row spacing=(Ems 2.5)>
+            <Column>
+              <Paragraph>
+                (match package () with
+                | Some { description = ""; _ } | None -> (e ()).credit
+                | Some { description; _ } -> description)
+              </Paragraph>
+              <Glue />
+            </Column>
+            <Details>
+              <Details.Item name="Version">
+                (match package () with
+                | Some p when is_installed () -> p.version
+                | Some _ | None -> "Not installed")
+              </Details.Item>
+              <Details.Item name="Licence">
+                (given (fun p -> p.licenses))
+              </Details.Item>
+              <Details.Item name="Made by">
+                (given (fun p -> p.copyrights))
+              </Details.Item>
+              <Details.Item name="Repository">
+                (if installable m (e ()).package then G.Repository.name
+                 else "Not offered")
+              </Details.Item>
+            </Details>
+          </Row>
+          <Heading>"Controllers"</Heading>
           <For
+            layout=(Grid 18.)
             key=(fun (c : G.Console.t) -> c.id)
-            each=(G.Console.of_emulator (e ()))>
+            each=(consoles ())>
             controller
           </For>
-          <Glue />
         </Column>
       </Scroll>
     </Row>
@@ -1509,6 +1567,7 @@ let () =
       let native, set_native = R.create_signal [] in
       let repositories, set_repositories = R.create_signal [] in
       let repository, set_repository = R.create_signal G.Repository.Disabled in
+      let packages, set_packages = R.create_signal [] in
       let emulators, set_emulators = R.create_signal [] in
       let status, set_status = R.create_signal Repositories.Idle in
       let changing, set_changing = R.create_signal None in
@@ -1531,6 +1590,8 @@ let () =
           set_repositories;
           repository;
           set_repository;
+          packages;
+          set_packages;
           emulators;
           set_emulators;
           status;
