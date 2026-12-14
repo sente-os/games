@@ -56,6 +56,9 @@ let player f = Filename.concat f.data "Player"
 (* How often Games looks for what was installed or uninstalled elsewhere: soon
    enough to be there when the person comes back to it. *)
 let look_again = Mtime.Span.(2 * s)
+
+(* Where the system keeps a copy of each repository it has, one file each. *)
+let repositories_cache = "/boot/system/cache/package-repositories"
 let player_signature = "application/x-vnd.sente-games-player"
 
 (* The details Tracker shows of a game's file, as columns, and finds. *)
@@ -1588,9 +1591,27 @@ let () =
           fetch m);
       (* Haiku says nothing to a program of a package installed or
          uninstalled elsewhere, as by Bento or a package file opened in
-         Tracker, so Games looks for its emulators and PC games again every few
-         seconds, which costs a few stats. *)
+         Tracker, so Games looks for its emulators, PC games and repositories
+         again every few seconds, which costs a few stats. *)
       let mono_clock = Eio.Stdenv.mono_clock env in
+      (* A repository added, deleted, enabled or refreshed elsewhere, by
+         pkgman or Bento, rewrites its file in the system's cache of them. *)
+      let cache = Eio.Path.(Eio.Stdenv.fs env / repositories_cache) in
+      let repositories () =
+        match Eio.Path.read_dir cache with
+        | exception Eio.Io _ -> []
+        | names ->
+            List.filter_map
+              (fun name ->
+                match Eio.Path.stat ~follow:true Eio.Path.(cache / name) with
+                | exception Eio.Io _ -> None
+                | stat -> Some (name, stat.mtime))
+              names
+      in
+      let same_repositories =
+        List.equal (fun (a, changed_a) (b, changed_b) ->
+            String.equal a b && Float.equal changed_a changed_b)
+      in
       let on_disk () =
         ( List.filter G.Emulator.installed G.Emulator.all,
           List.filter_map
@@ -1598,17 +1619,19 @@ let () =
               match g.kind with
               | Native n when installed n -> Some n.package
               | Native _ | Console _ -> None)
-            (R.get m.native) )
+            (R.get m.native),
+          repositories () )
       in
       App.fork (fun () ->
-          let rec look (emulators, packages) =
+          let rec look (emulators, packages, repositories) =
             Eio.Time.Mono.sleep_span mono_clock look_again;
             let now = on_disk () in
-            let emulators_now, packages_now = now in
+            let emulators_now, packages_now, repositories_now = now in
             if
               not
                 (List.equal G.Emulator.equal emulators emulators_now
-                && List.equal String.equal packages packages_now)
+                && List.equal String.equal packages packages_now
+                && same_repositories repositories repositories_now)
             then reload m;
             look now
           in

@@ -45,7 +45,8 @@ package/      its package's build and icons; src/, the player
   Uninstall and the controllers of the consoles it plays, and a console is in
   the library's sidebar only while its emulator is installed; it plays what is installed, however it came: from the
   repository, a package file or by hand. It looks again every few seconds,
-  as Haiku tells a program nothing of a package installed elsewhere.
+  as Haiku tells a program nothing of a package installed or a repository
+  changed elsewhere.
 - What is not installed comes from Sente's repository alone. Games' package
   carries its address for the system it was built on (`data/Games/repository`),
   and Games adds the repository the first time it runs without it, unless the
