@@ -9,6 +9,7 @@
 #include <MenuItem.h>
 #include <PopUpMenu.h>
 #include <SeparatorView.h>
+#include <String.h>
 #include <StringView.h>
 
 #include <string.h>
@@ -125,6 +126,8 @@ ControlsWindow::ControlsWindow(Input& input, bool alone)
 }
 
 
+// Opened for a console, from Games' settings under its emulator or from a
+// game, it is that console's alone: no pop-up to go to another's.
 void
 ControlsWindow::ShowSystem(const char* id)
 {
@@ -132,6 +135,11 @@ ControlsWindow::ShowSystem(const char* id)
 		if (strcmp(Systems()[i].id, id) == 0) {
 			fSystemField->Menu()->ItemAt(i)->SetMarked(true);
 			SelectSystem(i);
+			if (!fSystemField->IsHidden(fSystemField))
+				fSystemField->Hide();
+			BString title;
+			title.SetToFormat("%s controls", Systems()[i].name);
+			SetTitle(title);
 		}
 	}
 }

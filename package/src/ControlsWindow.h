@@ -20,7 +20,8 @@ public:
 	// Alone, it is its process's only window, and closing it ends it.
 	explicit ControlsWindow(Input& input, bool alone = false);
 
-	void ShowSystem(const char* id);  // nullptr leaves it as it is
+	// The console's controls alone, titled for it; nullptr leaves it as it is.
+	void ShowSystem(const char* id);
 
 	bool QuitRequested() override;
 	void FrameResized(float width, float height) override;

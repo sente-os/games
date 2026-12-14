@@ -1,9 +1,9 @@
 (* Games: the user's console games, played by the player in a process of
-   their own, and the native games and emulators of Sente's repository, each
-   installed from its page. As OpenEmu's library is laid out: the consoles,
-   the native games and the emulators on the left, the covers of the one
-   chosen on the right; a game or an emulator opens its page, as a store's,
-   where it is played or installed. *)
+   their own, and the native games of Sente's repository, each installed from
+   its page. As OpenEmu's library is laid out: the consoles and the native
+   games on the left, the covers of the one chosen on the right; a game opens
+   its page, as a store's, where it is played or installed. Its settings, the
+   controllers and the emulators, are a window laid out as the library is. *)
 
 open Guitype
 module R = Reactive
@@ -214,10 +214,6 @@ type model = {
   set_repositories : Package_kit.repository list R.setter;
   repository : G.Repository.t R.accessor;  (** Sente's, among them or not. *)
   set_repository : G.Repository.t R.setter;
-  packages : Package_kit.package list R.accessor;
-      (** What Sente's repository offers and what is installed: what an
-          emulator's page says of it. *)
-  set_packages : Package_kit.package list R.setter;
   emulators : G.Emulator.t list R.accessor;  (** Those installed. *)
   set_emulators : G.Emulator.t list R.setter;
   status : Repositories.status R.accessor;
@@ -338,27 +334,14 @@ let catalogue_folder f ~url =
   | None -> Filename.concat f.cache "Catalogue"
 
 (* Everything Games knows of what is installed and what can be: the
-   repositories, Sente's catalogue, the packages and the emulators. *)
+   repositories, Sente's catalogue and the emulators. *)
 let reload m =
-  let repositories, installed =
-    Eio_unix.run_in_systhread (fun () ->
-        (Package_kit.repositories (), Package_kit.installed ()))
-  in
   let repositories =
-    match repositories with
+    match Eio_unix.run_in_systhread Package_kit.repositories with
     | Ok repositories -> repositories
     | Error e ->
         Logging.warn (fun m ->
             m "could not read the repositories: %s"
-              (Package_kit.error_to_string e));
-        []
-  in
-  let installed =
-    match installed with
-    | Ok installed -> installed
-    | Error e ->
-        Logging.warn (fun m ->
-            m "could not read what is installed: %s"
               (Package_kit.error_to_string e));
         []
   in
@@ -379,11 +362,6 @@ let reload m =
   in
   R.set m.set_repositories repositories;
   R.set m.set_repository repository;
-  R.set m.set_packages
-    (Option.fold ~none:[]
-       ~some:(fun (r : Package_kit.repository) -> r.packages)
-       sente
-    @ installed);
   R.set m.set_emulators (List.filter G.Emulator.installed G.Emulator.all);
   R.set m.set_native
     (G.Catalogue.available repository
@@ -791,28 +769,20 @@ let fetch_thumbnails m wanted =
   in
   each wanted
 
-type source = All | Console of G.Console.t | Native | Emulators
+type source = All | Console of G.Console.t | Native
 
 let same_source a b =
   match (a, b) with
-  | All, All | Native, Native | Emulators, Emulators -> true
+  | All, All | Native, Native -> true
   | Console a, Console b -> G.Console.equal a b
-  | (All | Console _ | Native | Emulators), _ -> false
+  | (All | Console _ | Native), _ -> false
 
-(* A page: a game's, by its path, or an emulator's. *)
-type page = Game of string | Emulator of G.Emulator.t
-
-let same_page a b =
-  match (a, b) with
-  | Game a, Game b -> String.equal a b
-  | Emulator a, Emulator b -> G.Emulator.equal a b
-  | (Game _ | Emulator _), _ -> false
-
-(* Where the library is: what is shown, and a page or none. *)
-type place = { source : source; page : page option }
+(* Where the library is: what is shown, and a game's page, by its path, or
+   none. *)
+type place = { source : source; page : string option }
 
 let same_place a b =
-  same_source a.source b.source && Option.equal same_page a.page b.page
+  same_source a.source b.source && Option.equal String.equal a.page b.page
 
 let has_emulator m e = List.exists (G.Emulator.equal e) (R.get m.emulators)
 
@@ -1052,97 +1022,99 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
     </Column>
   </Scroll>
 
-(* An emulator's page, as a game's: its console's pad across the top,
-   Install or Uninstall, what its package says of it, the consoles it plays
-   and who made it. Built once, it follows whichever emulator is open. *)
-let emulator_page m ~(emulator : G.Emulator.t option R.accessor) =
-  let field f = Option.fold ~none:"" ~some:f (R.get emulator) in
-  let consoles () =
-    Option.fold ~none:[] ~some:G.Console.of_emulator (R.get emulator)
+(* Games' settings, laid out as its library is: every emulator Games
+   supports on the left, as the library has its consoles, and the one chosen
+   on the right, as a device is set up: installed or not, then the
+   controllers of each console it plays. A console's controls are still the
+   player's own window, opened from here. *)
+let settings_window m ~emulator ~set_emulator ~close =
+  let picture name = Icon.Picture (Filename.concat m.folders.data name) in
+  let console_icon (c : G.Console.t) = picture ("consoles/" ^ c.id ^ ".png") in
+  let emulator_icon (e : G.Emulator.t) =
+    match G.Console.of_emulator e with
+    | c :: _ -> console_icon c
+    | [] -> Icon.File (player m.folders)
   in
-  let package () =
-    Option.bind (R.get emulator) (fun (e : G.Emulator.t) ->
-        List.find_opt
-          (fun (p : Package_kit.package) -> String.equal p.name e.package)
-          (R.get m.packages))
+  let lines () =
+    Sidebar.Heading "Emulators"
+    :: List.map
+         (fun (e : G.Emulator.t) ->
+           Sidebar.Entry { icon = emulator_icon e; text = e.name; value = e })
+         G.Emulator.all
   in
-  let is_installed () =
-    Option.fold ~none:false ~some:(has_emulator m) (R.get emulator)
-  in
+  let e () = (R.get emulator : G.Emulator.t) in
   let changing () =
-    match (R.get emulator, R.get m.changing) with
-    | Some e, Some c when String.equal e.package c.package -> Some c.change
-    | (Some _ | None), _ -> None
+    match R.get m.changing with
+    | Some c when String.equal c.package (e ()).package -> Some c.change
+    | Some _ | None -> None
   in
-  let busy () = Option.is_some (changing ()) in
+  let is_installed () = has_emulator m (e ()) in
   let state () =
-    match (changing (), R.get emulator) with
-    | Some Package_kit.Uninstall, _ -> "Uninstalling…"
-    | Some (Install | Update), _ -> "Installing…"
-    | None, None -> ""
-    | None, Some _ when is_installed () -> "Installed"
-    | None, Some e -> not_installed m e.package ~text:"Not installed"
-  in
-  let data_file name = Filename.concat m.folders.data name in
-  let pad () =
-    match consoles () with
-    | c :: _ -> Some (data_file ("controllers/" ^ c.id ^ ".png"))
-    | [] -> None
+    match changing () with
+    | Some Package_kit.Uninstall -> "Uninstalling…"
+    | Some (Install | Update) -> "Installing…"
+    | None when is_installed () -> "Installed"
+    | None -> not_installed m (e ()).package ~text:"Not installed"
   in
   let on_click () =
-    Option.iter
-      (fun (e : G.Emulator.t) ->
-        if is_installed () then uninstall_emulator m e
-        else install m ~package:e.package ~title:e.name)
-      (R.get emulator)
+    if is_installed () then uninstall_emulator m (e ())
+    else install m ~package:(e ()).package ~title:(e ()).name
   in
-  <Scroll border=false>
-    <Banner background=(Some (data_file "background.jpg")) cover=(pad ())>
-      (field (fun (e : G.Emulator.t) -> e.name))
-    </Banner>
-    <Column margin=Window_spacing>
+  let controller console =
+    let c () = (R.get console : G.Console.t) in
+    <Tile icon=(console_icon (c ())) on_click=ignore>
       <Row>
-        <Button
-          enabled=((not (busy ()))
-                  && (is_installed ()
-                     || Option.fold ~none:false
-                          ~some:(fun (e : G.Emulator.t) ->
-                            installable m e.package)
-                          (R.get emulator)))
-          on_click>
-          (if is_installed () then "Uninstall" else "Install")
-        </Button>
-        <Label truncate=true>(state ())</Label>
+        <Tile.Name>(c ()).name</Tile.Name>
         <Glue />
+        <Button on_click=(fun () -> controls m ~console:(Some (c ())))>
+          "Controls…"
+        </Button>
       </Row>
-      <Row>
-        <Column>
-          <Paragraph>
-            (match package () with
-            | Some { description = ""; summary; _ } -> summary
-            | Some { description; _ } -> description
-            | None ->
-                Printf.sprintf "Plays %s games." (G.Console.names (consoles ())))
-          </Paragraph>
-          <Paragraph>(field (fun (e : G.Emulator.t) -> e.credit))</Paragraph>
+    </Tile>
+  in
+  <Window
+    title="Games settings"
+    size=(56., 30.)
+    margin=No_spacing
+    shortcuts=[ (Key.Escape, close) ]
+    on_close=close>
+    <Row spacing=No_spacing>
+      <Sidebar
+        lines=(lines ())
+        selected=(fun s -> G.Emulator.equal s (e ()))
+        on_select=(R.set set_emulator)
+      />
+      <Separator />
+      <Scroll border=false>
+        <Column margin=Window_spacing>
+          <Tile icon=(emulator_icon (e ())) on_click=ignore>
+            <Row>
+              <Column spacing=No_spacing>
+                <Tile.Name>(e ()).name</Tile.Name>
+                <Tile.Text>
+                  ("Plays " ^ G.Console.names (G.Console.of_emulator (e ())))
+                </Tile.Text>
+                <Tile.Text>(state ())</Tile.Text>
+              </Column>
+              <Button
+                enabled=(Option.is_none (changing ())
+                        && (is_installed () || installable m (e ()).package))
+                on_click>
+                (if is_installed () then "Uninstall" else "Install")
+              </Button>
+            </Row>
+          </Tile>
+          <Separator label="Controllers" />
+          <For
+            key=(fun (c : G.Console.t) -> c.id)
+            each=(G.Console.of_emulator (e ()))>
+            controller
+          </For>
           <Glue />
         </Column>
-        <Column>
-          <Details>
-            <Details.Item name="Plays">
-              (G.Console.names (consoles ()))
-            </Details.Item>
-            <Details.Item name="Version">
-              (Option.fold ~none:""
-                 ~some:(fun (p : Package_kit.package) -> p.version)
-                 (package ()))
-            </Details.Item>
-          </Details>
-          <Glue />
-        </Column>
-      </Row>
-    </Column>
-  </Scroll>
+      </Scroll>
+    </Row>
+  </Window>
 
 let games m =
   let place, set_place = R.create_signal { source = All; page = None } in
@@ -1187,7 +1159,6 @@ let games m =
           | All -> R.get m.library @ R.get m.native
           | Console c -> of_console c
           | Native -> R.get m.native
-          | Emulators -> []
         in
         let words = String.lowercase_ascii (String.trim (R.get query)) in
         let found (g : G.Game.t) =
@@ -1210,31 +1181,9 @@ let games m =
   let selected, set_selected = R.create_signal None in
   (* Among all the games, what each is. *)
   let caption text =
-    match source () with All -> text | Console _ | Native | Emulators -> ""
+    match source () with All -> text | Console _ | Native -> ""
   in
-  let words () = String.lowercase_ascii (String.trim (R.get query)) in
-  let emulators () =
-    List.filter
-      (fun (e : G.Emulator.t) ->
-        contains ~sub:(words ()) (String.lowercase_ascii e.name))
-      G.Emulator.all
-  in
-  let emulator_cover (e : G.Emulator.t) : _ Covers.cover =
-    {
-      value = e.package;
-      title = e.name;
-      picture =
-        (match G.Console.of_emulator e with
-        | c :: _ ->
-            Some
-              (Filename.concat m.folders.data ("controllers/" ^ c.id ^ ".png"))
-        | [] -> None);
-      icon = None;
-      note = "";
-      caption = (if has_emulator m e then "" else "Not installed");
-    }
-  in
-  let game_covers () =
+  let covers () =
     List.map
       (fun (g : G.Game.t) : _ Covers.cover ->
         match g.kind with
@@ -1257,11 +1206,6 @@ let games m =
               caption = caption (if installed n then "PC" else "Not installed");
             })
       (R.get shown)
-  in
-  let covers () =
-    match source () with
-    | Emulators -> List.map emulator_cover (emulators ())
-    | All | Console _ | Native -> game_covers ()
   in
   let empty () : Covers.empty =
     match (String.trim (R.get query), source ()) with
@@ -1295,21 +1239,12 @@ let games m =
                 "Games offers the PC games of Sente's repository, which this \
                  computer cannot reach.";
             })
-    | "", Emulators -> { title = "No emulators"; hint = "" }
-    | words, Emulators ->
-        {
-          title = "Nothing found";
-          hint =
-            Printf.sprintf "No emulator's name has \u{201C}%s\u{201D} in it."
-              words;
-        }
-    | words, ((All | Console _ | Native) as source) ->
+    | words, source ->
         let kind =
           match source with
           | All -> ""
           | Console c -> c.name ^ " "
           | Native -> "PC "
-          | Emulators -> ""
         in
         {
           title = "Nothing found";
@@ -1319,21 +1254,7 @@ let games m =
         }
   in
   let page =
-    R.create_memo (fun () ->
-        match (R.get place).page with
-        | Some (Game path) -> find m path
-        | Some (Emulator _) | None -> None)
-  in
-  let emulator_shown =
-    R.create_memo (fun () ->
-        match (R.get place).page with
-        | Some (Emulator e) -> Some e
-        | Some (Game _) | None -> None)
-  in
-  let of_package package =
-    List.find_opt
-      (fun (e : G.Emulator.t) -> String.equal e.package package)
-      G.Emulator.all
+    R.create_memo (fun () -> Option.bind (R.get place).page (find m))
   in
   (* A console game's pictures, fetched when its page opens. *)
   R.create_effect (fun () ->
@@ -1348,17 +1269,9 @@ let games m =
   (* The game on the screen, which the Library menu acts on: the page's, or
      the one selected among the covers. *)
   let current () =
-    match (R.get page, source ()) with
-    | Some g, _ -> Some g
-    | None, Emulators -> None
-    | None, (All | Console _ | Native) -> Option.bind (R.get selected) (find m)
-  in
-  (* The emulator on the screen, as the game is. *)
-  let current_emulator () =
-    match (R.get emulator_shown, source ()) with
-    | Some e, _ -> Some e
-    | None, Emulators -> Option.bind (R.get selected) of_package
-    | None, (All | Console _ | Native) -> None
+    match R.get page with
+    | Some g -> Some g
+    | None -> Option.bind (R.get selected) (find m)
   in
   let on_play (g : G.Game.t) =
     match needs m g with Some _ -> install_needed m g | None -> play m g
@@ -1398,12 +1311,7 @@ let games m =
              (picture ("consoles/" ^ c.id ^ ".png"))
              c.name (of_console c) (Console c))
          G.Console.all
-    @ [
-        entry (picture "native.hvif") "PC games" (R.get m.native) Native;
-        entry
-          (Icon.File (player m.folders))
-          "Emulators" G.Emulator.all Emulators;
-      ]
+    @ [ entry (picture "native.hvif") "PC games" (R.get m.native) Native ]
   in
   let search =
     <Frame width=(Exactly 19.)>
@@ -1429,31 +1337,13 @@ let games m =
   let playable () =
     match current () with Some g -> Option.is_none (needs m g) | None -> false
   in
-  (* What Install installs: what the game shown needs, or the emulator
-     shown, while Sente's repository offers it. *)
+  (* What Install installs: what the game shown needs, while Sente's
+     repository offers it. *)
   let to_install () =
-    match (current (), current_emulator ()) with
-    | Some g, _ -> Option.map fst (needs m g)
-    | None, Some e when not (has_emulator m e) -> Some e.package
-    | None, (Some _ | None) -> None
+    Option.bind (current ()) (fun g -> Option.map fst (needs m g))
   in
-  let install_current () =
-    match (current (), current_emulator ()) with
-    | Some g, _ -> install_needed m g
-    | None, Some e -> install m ~package:e.package ~title:e.name
-    | None, None -> ()
-  in
-  let removable () =
-    match current_emulator () with
-    | Some e -> has_emulator m e
-    | None -> on_disk ()
-  in
-  let remove_current () =
-    match (current (), current_emulator ()) with
-    | Some g, _ -> remove g
-    | None, Some e -> if has_emulator m e then uninstall_emulator m e
-    | None, None -> ()
-  in
+  let install_current () = Option.iter (install_needed m) (current ()) in
+  let remove_current () = Option.iter remove (current ()) in
   let shortcuts =
     [
       (Key.Escape, back);
@@ -1477,10 +1367,8 @@ let games m =
         on_click=install_current>
         "Install"
       </Menu.Item>
-      <Menu.Item enabled=(removable ()) on_click=remove_current>
-        (match current_emulator () with
-        | Some _ -> "Uninstall"
-        | None -> removal (current ()))
+      <Menu.Item enabled=(on_disk ()) on_click=remove_current>
+        (removal (current ()))
       </Menu.Item>
       <Menu.Separator />
       <Menu.Item enabled=(on_disk ()) on_click=(on_current (show_in_tracker m))>
@@ -1496,29 +1384,17 @@ let games m =
       selected=(fun path ->
                  Option.equal String.equal (Some path) (R.get selected))
       on_select=(R.set set_selected)
-      on_open=(fun value ->
-                let page =
-                  match source () with
-                  | Emulators ->
-                      Option.map (fun e -> Emulator e) (of_package value)
-                  | All | Console _ | Native -> Some (Game value)
-                in
-                go { (R.get place) with page })
-      on_delete=(fun value ->
-                  match source () with
-                  | Emulators ->
-                      Option.iter
-                        (fun e ->
-                          if has_emulator m e then uninstall_emulator m e)
-                        (of_package value)
-                  | All | Console _ | Native ->
-                      Option.iter remove (find m value))
+      on_open=(fun value -> go { (R.get place) with page = Some value })
+      on_delete=(fun value -> Option.iter remove (find m value))
       empty=(empty ())
     />
   in
   let page_view = game_page m ~game:page ~on_play ~on_remove:remove in
-  let emulator_view = emulator_page m ~emulator:emulator_shown in
   let repositories_shown, set_repositories_shown = R.create_signal false in
+  let settings_shown, set_settings_shown = R.create_signal false in
+  let settings_emulator, set_settings_emulator =
+    R.create_signal G.Emulator.genesis_plus_gx
+  in
   (* Kept from growing wider, so that a library's tiles and a game's page
      hold together on a wide screen, as Bento's do. *)
   <Window
@@ -1530,11 +1406,11 @@ let games m =
     shortcuts
     menus=[ library_menu ]
     on_settings=(fun () ->
-                  controls m
-                    ~console:
-                      (match source () with
-                      | Console c -> Some c
-                      | All | Native | Emulators -> None))
+                  (* Opened on a console, it shows that console's emulator. *)
+                  (match source () with
+                  | Console c -> R.set set_settings_emulator c.emulator
+                  | All | Native -> ());
+                  R.set set_settings_shown true)
     program_menu=[
                    <Menu.Item
                      on_click=(fun () -> R.set set_repositories_shown true)>
@@ -1551,19 +1427,19 @@ let games m =
         on_select=(fun source -> go { source; page = None })
       />
       <Separator />
-      <Pages
-        shown=(match (R.get place).page with
-              | None -> 0
-              | Some (Game _) -> 1
-              | Some (Emulator _) -> 2)>
-        grid page_view emulator_view
+      <Pages shown=(match (R.get place).page with None -> 0 | Some _ -> 1)>
+        grid page_view
       </Pages>
     </Row>
   </Window>;
   Window.while_ repositories_shown (fun () ->
       Repositories.window ~repositories:m.repositories ~status:m.status
         ~work:(repository_work m) ~close:(fun () ->
-          R.set set_repositories_shown false))
+          R.set set_repositories_shown false));
+  Window.while_ settings_shown (fun () ->
+      settings_window m ~emulator:settings_emulator
+        ~set_emulator:set_settings_emulator ~close:(fun () ->
+          R.set set_settings_shown false))
 
 let () =
   Log.setup ();
@@ -1617,7 +1493,6 @@ let () =
       let native, set_native = R.create_signal [] in
       let repositories, set_repositories = R.create_signal [] in
       let repository, set_repository = R.create_signal G.Repository.Disabled in
-      let packages, set_packages = R.create_signal [] in
       let emulators, set_emulators = R.create_signal [] in
       let status, set_status = R.create_signal Repositories.Idle in
       let changing, set_changing = R.create_signal None in
@@ -1640,8 +1515,6 @@ let () =
           set_repositories;
           repository;
           set_repository;
-          packages;
-          set_packages;
           emulators;
           set_emulators;
           status;

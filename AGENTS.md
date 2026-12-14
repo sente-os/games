@@ -26,8 +26,9 @@ games/        what it knows of games: consoles, emulators, the library, the
 package_kit/  Package Kit for OCaml, which installs native games and
               emulators: a copy of Bento's, changed there first
 views/        covers, galleries and banners its pages are made of
-bin/          the library's window, and its Repositories window, Bento's,
-              changed there first
+bin/          the library's window, its settings window (the
+              emulators, each with its controllers), and its Repositories window, Bento's, changed there
+              first
 test/         tests
 package/      its package's build and icons; src/, the player
 ```
@@ -38,10 +39,11 @@ package/      its package's build and icons; src/, the player
   the player's `package/src/Systems.cpp`, and its emulator in
   `games/emulator.ml`: a libretro core whose recipe is in `package/ports/`,
   which Games' release builds and releases beside it.
-- Games requires no emulator and no game. It lists every emulator and every
-  native game Sente's repository has, installed or not, each with a page that
-  installs or uninstalls it, and plays what is installed, however it came: from
-  the repository, a package file or by hand. It looks again every few seconds,
+- Games requires no emulator and no game. It lists every native game Sente's
+  repository has, installed or not, each with a page that installs or
+  uninstalls it, and every emulator in its settings, each with Install or
+  Uninstall and the controllers of the consoles it plays; it plays what is installed, however it came: from the
+  repository, a package file or by hand. It looks again every few seconds,
   as Haiku tells a program nothing of a package installed elsewhere.
 - What is not installed comes from Sente's repository alone. Games' package
   carries its address for the system it was built on (`data/Games/repository`),

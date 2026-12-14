@@ -6,9 +6,9 @@ Genesis Plus GX emulator, NES games with FCEUmm and Nintendo 64 games with \
 Mupen64Plus-Next, from a library of their covers and descriptions: in a window \
 or full screen, from the keyboard or game pads such as the PlayStation 4 \
 controller, each button set in its Controls window. The library offers the \
-emulators and the PC games of Sente's repository, such as Caesar III, each \
-with its page and installed from it, and writes each game's details on its \
-file, for Tracker's columns and queries."
+PC games of Sente's repository, such as Caesar III, each with its page and \
+installed from it, its settings the emulators, and writes each game's \
+details on its file, for Tracker's columns and queries."
 CATEGORIES="games"
 LICENSE="MIT;MPL v2.0" COPYRIGHT="2026 Sente"
 HOMEPAGE="https://getsente.io"
