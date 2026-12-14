@@ -1288,6 +1288,14 @@ let games m =
     | [] -> ()
     | paths -> ignore (add_games m paths : G.Game.t list)
   in
+  (* A console is in the library while its emulator is installed, as a
+     device's games are; the emulators are installed from Games' settings. *)
+  let playable_console (c : G.Console.t) = has_emulator m c.emulator in
+  R.create_effect (fun () ->
+      match source () with
+      | Console c when not (playable_console c) ->
+          R.set set_place { source = All; page = None }
+      | Console _ | All | Native -> ());
   let lines () =
     let picture name = Icon.Picture (Filename.concat m.folders.data name) in
     let entry icon name games value =
@@ -1310,7 +1318,7 @@ let games m =
            entry
              (picture ("consoles/" ^ c.id ^ ".png"))
              c.name (of_console c) (Console c))
-         G.Console.all
+         (List.filter playable_console G.Console.all)
     @ [ entry (picture "native.hvif") "PC games" (R.get m.native) Native ]
   in
   let search =

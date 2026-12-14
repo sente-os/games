@@ -42,7 +42,8 @@ package/      its package's build and icons; src/, the player
 - Games requires no emulator and no game. It lists every native game Sente's
   repository has, installed or not, each with a page that installs or
   uninstalls it, and every emulator in its settings, each with Install or
-  Uninstall and the controllers of the consoles it plays; it plays what is installed, however it came: from the
+  Uninstall and the controllers of the consoles it plays, and a console is in
+  the library's sidebar only while its emulator is installed; it plays what is installed, however it came: from the
   repository, a package file or by hand. It looks again every few seconds,
   as Haiku tells a program nothing of a package installed elsewhere.
 - What is not installed comes from Sente's repository alone. Games' package
