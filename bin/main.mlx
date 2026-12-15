@@ -202,8 +202,13 @@ let contains ~sub text =
   in
   from 0
 
-(* A native game's or an emulator's package being installed or uninstalled. *)
-type changing = { package : string; change : Package_kit.change }
+(* A native game's or an emulator's package being installed or uninstalled,
+   and how much of it is downloaded, while it is. *)
+type changing = {
+  package : string;
+  change : Package_kit.change;
+  downloaded : float option;
+}
 
 type model = {
   folders : folders;
@@ -506,15 +511,21 @@ let launch m (g : G.Game.t) (n : G.Game.native) =
 
 (* A native game's or an emulator's package installed from Sente's
    repository, or uninstalled, one at a time and in turn with the
-   repositories' work: whether it was. *)
+   repositories' work: whether it was. Called from a fiber of its own, as
+   [App.fork] makes one: a click's handler shows nothing it changes until it
+   returns. *)
 let change m ~package ~title change ~confirm =
   match (R.get m.changing, R.get m.status) with
   | Some _, _ | None, Working _ -> false
   | None, Idle -> (
-      R.set m.set_changing (Some { package; change });
+      R.set m.set_changing (Some { package; change; downloaded = None });
       let result =
-        Package_kit.change change [ package ] ~confirm ~on_progress:(fun _ ->
-            ())
+        Package_kit.change change [ package ] ~confirm ~on_progress:(function
+          | Downloading { fraction; _ } ->
+              R.set m.set_changing
+                (Some { package; change; downloaded = Some fraction })
+          | Applying ->
+              R.set m.set_changing (Some { package; change; downloaded = None }))
       in
       R.set m.set_changing None;
       reload m;
@@ -533,7 +544,8 @@ let change m ~package ~title change ~confirm =
           false)
 
 let install m ~package ~title =
-  ignore (change m ~package ~title Install ~confirm:(fun _ -> true) : bool)
+  App.fork (fun () ->
+      ignore (change m ~package ~title Install ~confirm:(fun _ -> true) : bool))
 
 (* What Sente's repository cannot give says why: disabled, which the person
    can change, or without it for this computer. *)
@@ -551,6 +563,7 @@ let unavailable m ~what =
 (* A console game whose emulator is not installed: asked for, installed from
    Sente's repository, as a native game is, and the game played. *)
 let install_emulator m (g : G.Game.t) (console : G.Console.t) =
+  App.fork @@ fun () ->
   let emulator = console.emulator in
   if not (G.Repository.offers (R.get m.repository) emulator.package) then
     unavailable m ~what:emulator.name
@@ -566,6 +579,7 @@ let install_emulator m (g : G.Game.t) (console : G.Console.t) =
     then play_console m g console
 
 let uninstall_emulator m (e : G.Emulator.t) =
+  App.fork @@ fun () ->
   let consoles = G.Console.names (G.Console.of_emulator e) in
   let text =
     Printf.sprintf
@@ -586,6 +600,7 @@ let uninstall_emulator m (e : G.Emulator.t) =
 type uninstall = Cancel | Trash_files | Keep_files
 
 let uninstall m (g : G.Game.t) (n : G.Game.native) =
+  App.fork @@ fun () ->
   let title = G.Game.title g in
   (* Files another installed game plays with, as Counter-Strike does with
      Half-Life's, are kept without asking. *)
@@ -898,10 +913,11 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
       | None, None -> None
     in
     match (package, R.get m.changing) with
-    | Some p, Some c when String.equal p c.package -> Some c.change
+    | Some p, Some c when String.equal p c.package -> Some c
     | (Some _ | None), _ -> None
   in
   let busy () = Option.is_some (changing ()) in
+  let downloaded () = Option.bind (changing ()) (fun c -> c.downloaded) in
   let removable () =
     match R.get game with
     | Some { kind = Native n; _ } -> installed n
@@ -909,7 +925,9 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
     | None -> false
   in
   let state () =
-    match (changing (), native (), R.get game) with
+    match
+      (Option.map (fun c -> c.change) (changing ()), native (), R.get game)
+    with
     | Some Package_kit.Uninstall, _, _ -> "Uninstalling…"
     | Some (Install | Update), _, _ -> "Installing…"
     | None, _, _ when Option.is_some (needed ()) -> (
@@ -989,6 +1007,10 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
         <Label truncate=true>(state ())</Label>
         <Glue />
       </Row>
+      <Show when_=(Option.is_some (downloaded ()))>
+        (fun () ->
+          <Progress value=(Option.value (downloaded ()) ~default:0.) />)
+      </Show>
       <Row>
         <Column>
           <Paragraph>
@@ -1080,14 +1102,15 @@ let settings_window m ~emulator ~set_emulator ~close =
   in
   let changing () =
     match R.get m.changing with
-    | Some c when String.equal c.package (e ()).package -> Some c.change
+    | Some c when String.equal c.package (e ()).package -> Some c
     | Some _ | None -> None
   in
+  let downloaded () = Option.bind (changing ()) (fun c -> c.downloaded) in
   let is_installed () = has_emulator m (e ()) in
   (* Beside its button, as Bento says how a change is going: what is
      happening, or why it cannot be installed. *)
   let state () =
-    match changing () with
+    match Option.map (fun c -> c.change) (changing ()) with
     | Some Package_kit.Uninstall -> "Uninstalling…"
     | Some (Install | Update) -> "Installing…"
     | None when is_installed () || installable m (e ()).package -> ""
@@ -1138,6 +1161,10 @@ let settings_window m ~emulator ~set_emulator ~close =
               (if is_installed () then "Uninstall" else "Install")
             </Button>
           </Row>
+          <Show when_=(Option.is_some (downloaded ()))>
+            (fun () ->
+              <Progress value=(Option.value (downloaded ()) ~default:0.) />)
+          </Show>
           <Separator />
           <Row spacing=(Ems 2.5)>
             <Column>
