@@ -1,5 +1,5 @@
 module G = Games
-module Message = Guitype.Haiku.Message
+module Message = Guitype_haiku.Message
 
 let strings = Alcotest.(list string)
 let opt_string = Alcotest.(option string)
@@ -410,19 +410,19 @@ let from_cartridge () =
   let sonic = { (game "Sonic (USA)") with path = rom } in
   let library = in_home "settings/Cartridge/Library" in
   (match
-     Guitype.Haiku.Message.write library
+     Guitype_haiku.Message.write library
        (G.Library.to_message [ sonic ]
        @ [ ("frame", Rect (10., 20., 810., 620.)) ])
    with
   | Ok () -> ()
-  | Error e -> Alcotest.failf "no library: %s" (Guitype.Haiku.error_to_string e));
+  | Error e -> Alcotest.failf "no library: %s" (Guitype_haiku.error_to_string e));
   let move () =
     match
       G.Cartridge.move folders ~game_type:"application/x-vnd.sente-game"
     with
     | Ok () -> ()
     | Error e ->
-        Alcotest.failf "not moved: %s" (Guitype.Haiku.error_to_string e)
+        Alcotest.failf "not moved: %s" (Guitype_haiku.error_to_string e)
   in
   move ();
   let exists p = Sys.file_exists (in_home p) in
@@ -435,12 +435,12 @@ let from_cartridge () =
   Alcotest.check Alcotest.bool "nothing left of Cartridge" false
     (exists "settings/Cartridge" || exists "data/Cartridge");
   let moved_rom = in_home "data/Games/Games/Mega Drive/sonic.md" in
-  (match Guitype.Haiku.Message.read (in_home "settings/Games/Library") with
+  (match Guitype_haiku.Message.read (in_home "settings/Games/Library") with
   | Ok m ->
       Alcotest.check strings "the library names them there" [ moved_rom ]
         (List.map (fun (g : G.Game.t) -> g.path) (G.Library.of_message m))
-  | Error e -> Alcotest.failf "no library: %s" (Guitype.Haiku.error_to_string e));
-  (match Guitype.Haiku.Message.read (in_home "settings/Games settings") with
+  | Error e -> Alcotest.failf "no library: %s" (Guitype_haiku.error_to_string e));
+  (match Guitype_haiku.Message.read (in_home "settings/Games settings") with
   | Ok m -> (
       match Message.find "main window frame" m with
       | [ Rect (l, t, _, _) ] ->
@@ -449,8 +449,8 @@ let from_cartridge () =
             "the window's frame" (10., 20.) (l, t)
       | _ -> Alcotest.fail "no frame")
   | Error e ->
-      Alcotest.failf "no settings: %s" (Guitype.Haiku.error_to_string e));
-  (match Guitype.Haiku.Attribute.read ~name:"BEOS:TYPE" moved_rom with
+      Alcotest.failf "no settings: %s" (Guitype_haiku.error_to_string e));
+  (match Guitype_haiku.Attribute.read ~name:"BEOS:TYPE" moved_rom with
   | Some (String t) ->
       Alcotest.check Alcotest.string "a game's type"
         "application/x-vnd.sente-game" t

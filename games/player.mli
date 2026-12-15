@@ -12,7 +12,7 @@ val copy :
   folder:string ->
   name:string ->
   signature:string ->
-  (string, [> Guitype.Haiku.error ]) result
+  (string, [> Guitype_haiku.error ]) result
 (** [copy ~player ~folder ~name ~signature] is the path of a copy of the program
     [player] named [name] with [signature], in a folder of its own under
     [folder]: made when missing, and again when [player] has changed. *)

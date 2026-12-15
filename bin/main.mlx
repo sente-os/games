@@ -6,6 +6,8 @@
    controllers and the emulators, are a window laid out as the library is. *)
 
 open Guitype
+module Haiku = Guitype_haiku
+module Package_kit = Haiku.Package_kit
 module R = Reactive
 module G = Games
 module Banner = Views.Banner

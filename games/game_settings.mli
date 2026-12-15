@@ -23,5 +23,5 @@ val options : Game.t -> display -> string list
     too where the game names one, as an engine may keep its own full screen from
     the last time. *)
 
-val of_message : Guitype.Haiku.Message.t -> t
-val to_message : t -> Guitype.Haiku.Message.t
+val of_message : Guitype_haiku.Message.t -> t
+val to_message : t -> Guitype_haiku.Message.t

@@ -1,4 +1,4 @@
-module Haiku = Guitype.Haiku
+module Haiku = Guitype_haiku
 module Message = Haiku.Message
 
 type folders = { settings : string; data : string; cache : string }

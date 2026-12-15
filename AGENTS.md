@@ -15,16 +15,14 @@ scripts/consoles.sh      # the consoles' icons
 python3 scripts/icons.py # the player's icons, package/src/Icons.h
 ```
 
-They run on any system: what only Haiku has is stubs elsewhere
-(`elsewhere_stubs.c`).
+They run on any system: what only Haiku has is guitype's, which fails or
+finds nothing elsewhere.
 
 ## Layout
 
 ```
 games/        what it knows of games: consoles, emulators, the library, the
               catalogue, Sente's repository
-package_kit/  Package Kit for OCaml, which installs native games and
-              emulators: a copy of Bento's, changed there first
 views/        covers, galleries and banners its pages are made of
 bin/          the library's window, its settings window (the
               emulators, each with its controllers), and its Repositories window, Bento's, changed there
@@ -35,6 +33,8 @@ package/      its package's build and icons; src/, the player
 
 ## Rules
 
+- Native games and emulators are installed through guitype's
+  `Guitype_haiku.Package_kit`, which Bento uses too.
 - A console is an entry in `games/console.ml`, one with its pad's buttons in
   the player's `package/src/Systems.cpp`, and its emulator in
   `games/emulator.ml`: a libretro core whose recipe is in `package/ports/`,
