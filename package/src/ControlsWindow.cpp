@@ -45,7 +45,8 @@ MenuField(const char* label, const char* const* items, int count,
 ControlsWindow::ControlsWindow(Input& input, bool alone)
 	:
 	BWindow(BRect(100, 100, 500, 500), "Controls", B_TITLED_WINDOW,
-		B_NOT_ZOOMABLE | B_AUTO_UPDATE_SIZE_LIMITS | B_ASYNCHRONOUS_CONTROLS),
+		B_NOT_RESIZABLE | B_NOT_ZOOMABLE | B_AUTO_UPDATE_SIZE_LIMITS
+			| B_ASYNCHRONOUS_CONTROLS),
 	fInput(input),
 	fAlone(alone),
 	fPage(SystemCount())
@@ -92,7 +93,6 @@ ControlsWindow::ControlsWindow(Input& input, bool alone)
 			int column = i / rows * 2;
 			grid.Add(name, column, i % rows).Add(field, column + 1, i % rows);
 		}
-		grid.AddGlue(0, rows);
 		fPage[s].view = grid.View();
 		pages->AddChild(fPage[s].view);
 	}
@@ -133,6 +133,7 @@ ControlsWindow::ShowSystem(const char* id)
 {
 	for (int i = 0; id != nullptr && i < SystemCount(); i++) {
 		if (strcmp(Systems()[i].id, id) == 0) {
+			fInput.CancelCapture();
 			fSystemField->Menu()->ItemAt(i)->SetMarked(true);
 			SelectSystem(i);
 			if (!fSystemField->IsHidden(fSystemField))
@@ -140,6 +141,9 @@ ControlsWindow::ShowSystem(const char* id)
 			BString title;
 			title.SetToFormat("%s controls", Systems()[i].name);
 			SetTitle(title);
+			ResizeToPreferred();
+			if (IsHidden())
+				CenterOnScreen();
 		}
 	}
 }
@@ -220,6 +224,8 @@ ControlsWindow::SelectSystem(int index)
 	fSystem = index;
 	fController->SetSystem(&Systems()[index]);
 	Refresh();
+	// As large as what it shows, which is the console's list of buttons.
+	ResizeToPreferred();
 }
 
 

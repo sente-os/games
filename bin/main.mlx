@@ -764,9 +764,24 @@ let move_to_trash m (g : G.Game.t) =
           m "could not move %s to the Trash: %s" g.path
             (Files.error_to_string e))
 
-(* The player's Controls window, brought to the front when it is open. *)
+(* The player's Controls window, one for every console: when it is open, it is
+   brought to the front and turned to the console asked for. *)
 let controls m ~console =
-  if not (Program.activate player_signature) then
+  if Program.activate player_signature then
+    Option.iter
+      (fun (c : G.Console.t) ->
+        App.fork (fun () ->
+            match
+              Program.send player_signature ~name:"ctls"
+                [ ("system", Message.String c.id) ]
+            with
+            | Ok () -> ()
+            | Error e ->
+                Logging.warn (fun m ->
+                    m "could not show the controls of %s: %s" c.id
+                      (Program.delivery_to_string e))))
+      console
+  else
     let arguments =
       "--controls"
       :: Option.fold ~none:[] ~some:(fun (c : G.Console.t) -> [ c.id ]) console
