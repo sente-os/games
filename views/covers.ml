@@ -6,6 +6,7 @@ module Canvas = Guitype.Canvas
 module Empty = Guitype.Empty
 module Pages = Guitype.Pages
 module Scroll = Guitype.Scroll
+module Frame = Guitype.Frame
 
 type 'a cover = {
   title : string;
@@ -24,9 +25,12 @@ let sides aspect =
   let high = 13. *. Float.sqrt (box /. aspect) in
   (high *. aspect, high)
 
+let widest aspect = 1.5 +. (5. *. (fst (sides aspect) +. 1.5)) +. 0.5
+
 type plan = {
   em : float;
   columns : int;
+  across : float;
   cover : float;
   wide : float;
   tall : float;
@@ -39,9 +43,14 @@ let plan ~aspect ~captions ({ width; em; _ } : Drawing.size) =
   let wide = Float.round (em *. wide) and cover = Float.round (em *. cover) in
   let line = Float.ceil (em *. 1.36) in
   let gap = Float.round (em *. 1.5) in
+  let columns = Int.max 1 (Int.of_float ((width -. gap) /. (wide +. gap))) in
   {
     em;
-    columns = Int.max 1 (Int.of_float ((width -. gap) /. (wide +. gap)));
+    columns;
+    across =
+      (if columns > 1 then
+         (width -. (2. *. gap) -. wide) /. Float.of_int (columns - 1)
+       else wide +. gap);
     cover;
     wide;
     tall =
@@ -52,8 +61,8 @@ let plan ~aspect ~captions ({ width; em; _ } : Drawing.size) =
     gap;
   }
 
-let cell { columns; wide; tall; gap; _ } i : Drawing.rect =
-  let left = gap +. (Float.of_int (i mod columns) *. (wide +. gap)) in
+let cell { columns; across; wide; tall; gap; _ } i : Drawing.rect =
+  let left = Float.round (gap +. (Float.of_int (i mod columns) *. across)) in
   let top = gap +. (Float.of_int (i / columns) *. (tall +. gap)) in
   { left; top; right = left +. wide; bottom = top +. tall }
 
@@ -185,7 +194,7 @@ let drawn { tall; gap; _ } ({ top; bottom; _ } : Drawing.rect) =
   (row (top -. more), row (bottom +. more))
 
 let make ~covers ~selected ~on_select ~on_open ?(on_delete = fun _ -> ())
-    ?(on_end = fun () -> ()) ?(aspect : float R.fixed = Const box)
+    ?(on_end = fun () -> ()) ?(aspect : float R.fixed = Const box) ?widest:most
     ?(empty = R.Const { title = ""; hint = "" }) () =
   R.untrack @@ fun () ->
   let aspect = R.fixed aspect in
@@ -291,7 +300,21 @@ let make ~covers ~selected ~on_select ~on_open ?(on_delete = fun _ -> ())
     ~shown:(Derived (fun () -> if R.get count = 0 then 1 else 0))
     ~children:
       [
-        Const (Scroll.make ~border:(Const false) ~children:[ Const canvas ] ());
+        Const
+          (Scroll.make ~border:(Const false)
+             ~children:
+               [
+                 Const
+                   (Frame.make
+                      ~width:
+                        (Const
+                           (Frame.At_most
+                              (match most with
+                              | Some most -> R.fixed most
+                              | None -> widest aspect)))
+                      ~children:[ Const canvas ] ());
+               ]
+             ());
         Const nothing;
       ]
     ()
