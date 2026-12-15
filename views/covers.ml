@@ -30,7 +30,6 @@ let widest aspect = 1.5 +. (5. *. (fst (sides aspect) +. 1.5)) +. 0.5
 type plan = {
   em : float;
   columns : int;
-  across : float;
   cover : float;
   wide : float;
   tall : float;
@@ -47,10 +46,6 @@ let plan ~aspect ~captions ({ width; em; _ } : Drawing.size) =
   {
     em;
     columns;
-    across =
-      (if columns > 1 then
-         (width -. (2. *. gap) -. wide) /. Float.of_int (columns - 1)
-       else wide +. gap);
     cover;
     wide;
     tall =
@@ -61,8 +56,8 @@ let plan ~aspect ~captions ({ width; em; _ } : Drawing.size) =
     gap;
   }
 
-let cell { columns; across; wide; tall; gap; _ } i : Drawing.rect =
-  let left = Float.round (gap +. (Float.of_int (i mod columns) *. across)) in
+let cell { columns; wide; tall; gap; _ } i : Drawing.rect =
+  let left = gap +. (Float.of_int (i mod columns) *. (wide +. gap)) in
   let top = gap +. (Float.of_int (i / columns) *. (tall +. gap)) in
   { left; top; right = left +. wide; bottom = top +. tall }
 
