@@ -113,13 +113,11 @@ let write_attributes (g : G.Game.t) =
   match Haiku.File_type.set ~type_:game_type g.path with
   | Ok () | Error (`Storage _) -> ()
 
-let installed (n : G.Game.native) = Sys.file_exists n.program
-
 (* Each native game installed has a file in Games' folder, as a console
    game has its ROM: a game's type and attributes, its program's icon and
    its package's name, so Tracker's Find and Spotty find it by its title
    and opening it plays it. The files of games no longer installed go. *)
-let publish_installed f (native : G.Game.t list) =
+let publish_installed f ~installed (native : G.Game.t list) =
   let wanted =
     List.filter_map
       (fun (g : G.Game.t) ->
@@ -226,6 +224,11 @@ type model = {
       (** What Sente's repository offers and what is installed: what an
           emulator's side of the settings says of it. *)
   set_packages : Package_kit.package list R.setter;
+  active : string list R.accessor;
+      (** The names of the packages installed. A game is installed when its
+          package is: its program may be another's, as Half-Life's is Xash3D's.
+      *)
+  set_active : string list R.setter;
   emulators : G.Emulator.t list R.accessor;  (** Those installed. *)
   set_emulators : G.Emulator.t list R.setter;
   status : Repositories.status R.accessor;
@@ -247,6 +250,9 @@ let save m =
   | Error e ->
       Logging.warn (fun m ->
           m "could not keep the library: %s" (Haiku.error_to_string e))
+
+let installed m (n : G.Game.native) =
+  List.exists (String.equal n.package) (R.get m.active)
 
 let display m g = G.Game_settings.display (R.get m.game_settings) g
 
@@ -387,6 +393,8 @@ let reload m =
   in
   R.set m.set_repositories repositories;
   R.set m.set_repository repository;
+  R.set m.set_active
+    (List.map (fun (p : Package_kit.package) -> p.name) installed);
   R.set m.set_packages
     (installed
     @ Option.fold ~none:[]
@@ -610,7 +618,7 @@ let uninstall m (g : G.Game.t) (n : G.Game.native) =
         match other.kind with
         | Native o ->
             (not (String.equal o.package n.package))
-            && installed o
+            && installed m o
             && Option.equal String.equal o.data (Some data)
         | Console _ -> false)
       (R.get m.native)
@@ -716,7 +724,7 @@ let play m (g : G.Game.t) =
   | Console { console; _ } when not (G.Emulator.installed console.emulator) ->
       install_emulator m g console
   | Console { console; _ } -> play_console m g console
-  | Native n when not (installed n) ->
+  | Native n when not (installed m n) ->
       if G.Repository.offers (R.get m.repository) n.package then
         install m ~package:n.package ~title:(G.Game.title g)
       else unavailable m ~what:(G.Game.title g)
@@ -833,7 +841,7 @@ let needs m (g : G.Game.t) =
   | Console { console = { emulator; _ }; _ } when not (has_emulator m emulator)
     ->
       Some (emulator.package, emulator.name)
-  | Native n when not (installed n) -> Some (n.package, G.Game.title g)
+  | Native n when not (installed m n) -> Some (n.package, G.Game.title g)
   | Console _ | Native _ -> None
 
 let installable m package = G.Repository.offers (R.get m.repository) package
@@ -920,7 +928,7 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
   let downloaded () = Option.bind (changing ()) (fun c -> c.downloaded) in
   let removable () =
     match R.get game with
-    | Some { kind = Native n; _ } -> installed n
+    | Some { kind = Native n; _ } -> installed m n
     | Some { kind = Console _; _ } -> true
     | None -> false
   in
@@ -1292,7 +1300,8 @@ let games m =
               picture = picture n g "cover.jpg";
               icon = None;
               note = "";
-              caption = caption (if installed n then "PC" else "Not installed");
+              caption =
+                caption (if installed m n then "PC" else "Not installed");
             })
       (R.get shown)
   in
@@ -1367,7 +1376,7 @@ let games m =
   in
   let remove (g : G.Game.t) =
     match g.kind with
-    | Native n -> if installed n then uninstall m g n
+    | Native n -> if installed m n then uninstall m g n
     | Console _ -> (
         move_to_trash m g;
         match (R.get place).page with Some _ -> back () | None -> ())
@@ -1427,7 +1436,7 @@ let games m =
   let on_current f () = Option.iter f (current ()) in
   let on_disk () =
     match current () with
-    | Some { kind = Native n; _ } -> installed n
+    | Some { kind = Native n; _ } -> installed m n
     | Some { kind = Console _; _ } -> true
     | None -> false
   in
@@ -1594,6 +1603,7 @@ let () =
       let repositories, set_repositories = R.create_signal [] in
       let repository, set_repository = R.create_signal G.Repository.Disabled in
       let packages, set_packages = R.create_signal [] in
+      let active, set_active = R.create_signal [] in
       let emulators, set_emulators = R.create_signal [] in
       let status, set_status = R.create_signal Repositories.Idle in
       let changing, set_changing = R.create_signal None in
@@ -1618,6 +1628,8 @@ let () =
           set_repository;
           packages;
           set_packages;
+          active;
+          set_active;
           emulators;
           set_emulators;
           status;
@@ -1654,7 +1666,8 @@ let () =
                   Dialog.tell ~kind:Stop
                     (Printf.sprintf "%s is not a game Games plays."
                        (String.concat ", " (List.map Filename.basename paths)))));
-      R.create_effect (fun () -> publish_installed f (R.get native));
+      R.create_effect (fun () ->
+          publish_installed f ~installed:(installed m) (R.get native));
       (* The covers fetched before Games made them its games' thumbnails. *)
       let covered = R.get library in
       App.fork (fun () ->
@@ -1696,18 +1709,23 @@ let () =
                 | stat -> Some (name, stat.mtime))
               names
       in
-      let same_repositories =
+      let same_times =
         List.equal (fun (a, changed_a) (b, changed_b) ->
             String.equal a b && Float.equal changed_a changed_b)
       in
+      (* A package installed or uninstalled, by anyone, adds or takes its
+         file from one of these folders, which changes its time. *)
+      let package_folders () =
+        List.filter_map
+          (fun folder ->
+            match Eio.Path.(stat ~follow:true (Eio.Stdenv.fs env / folder)) with
+            | exception Eio.Io _ -> None
+            | stat -> Some (folder, stat.mtime))
+          [ "/boot/system/packages"; "/boot/home/config/packages" ]
+      in
       let on_disk () =
         ( List.filter G.Emulator.installed G.Emulator.all,
-          List.filter_map
-            (fun (g : G.Game.t) ->
-              match g.kind with
-              | Native n when installed n -> Some n.package
-              | Native _ | Console _ -> None)
-            (R.get m.native),
+          package_folders (),
           repositories () )
       in
       App.fork (fun () ->
@@ -1718,8 +1736,8 @@ let () =
             if
               not
                 (List.equal G.Emulator.equal emulators emulators_now
-                && List.equal String.equal packages packages_now
-                && same_repositories repositories repositories_now)
+                && same_times packages packages_now
+                && same_times repositories repositories_now)
             then reload m;
             look now
           in
