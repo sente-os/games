@@ -1,5 +1,3 @@
-module Download = Guitype.Download
-
 let lines text = List.map String.trim (String.split_on_char '\n' text)
 
 let base_url settings =
@@ -112,10 +110,10 @@ let available repository games =
 let make_folder path =
   match Sys.mkdir path 0o755 with () -> () | exception Sys_error _ -> ()
 
-let fetch ~url ~cache =
+let fetch web ~url ~cache =
   let url = url ^ "/games" in
   let fetch_file name into =
-    match Download.file ~url:(url ^ "/" ^ name) into with
+    match Guitype_web.download web ~url:(url ^ "/" ^ name) into with
     | Ok (Fetched | Not_found) -> Ok ()
     | Error _ as e -> e
   in

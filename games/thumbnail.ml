@@ -1,5 +1,3 @@
-module Download = Guitype.Download
-
 type kind = Boxart | Snap | Title
 
 let repository = "https://raw.githubusercontent.com/libretro-thumbnails"
@@ -45,11 +43,11 @@ let rec make_folder path =
     match Sys.mkdir path 0o755 with () -> () | exception Sys_error _ -> ()
   end
 
-let fetch ~url file =
+let fetch web ~url file =
   if Sys.file_exists file then Ok ()
   else begin
     make_folder (Filename.dirname file);
-    match Download.file ~url file with
+    match Guitype_web.download web ~url file with
     | Ok Fetched -> Ok ()
     | Ok Not_found -> (
         match Out_channel.with_open_bin file (fun _ -> ()) with

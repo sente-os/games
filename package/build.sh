@@ -70,4 +70,4 @@ mkdir -p "$MENU"
 ln -s ../../../../apps/Games "$MENU/Games"
 # The emulators are packages of their own (ports/), released beside Games and
 # installed from its library.
-create_package lib:libcurl
+create_package lib:libgmp

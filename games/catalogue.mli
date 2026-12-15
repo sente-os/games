@@ -28,7 +28,10 @@ val available : Repository.t -> Game.t list -> Game.t list
 *)
 
 val fetch :
-  url:string -> cache:string -> (unit, [> Guitype.Download.error ]) result
-(** [fetch ~url ~cache] copies the catalogue of the repository at [url] into
+  Guitype_web.t ->
+  url:string ->
+  cache:string ->
+  (unit, [> Guitype_web.error ]) result
+(** [fetch web ~url ~cache] copies the catalogue of the repository at [url] into
     [cache]: its index and the games' details each time, as they change, and
     their pictures once, as they do not. *)

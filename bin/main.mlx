@@ -212,6 +212,7 @@ type changing = {
 
 type model = {
   folders : folders;
+  web : Guitype_web.t;
   database : G.Database.t Lazy.t;
   library : G.Game.t list R.accessor;
   set_library : G.Game.t list R.setter;
@@ -416,7 +417,8 @@ let fetch m =
       | G.Repository.Disabled -> ()
       | Enabled _ -> (
           match
-            G.Catalogue.fetch ~url ~cache:(catalogue_folder m.folders ~url:None)
+            G.Catalogue.fetch m.web ~url
+              ~cache:(catalogue_folder m.folders ~url:None)
           with
           | Error (`Download why) ->
               Logging.warn (fun m -> m "could not fetch the catalogue: %s" why)
@@ -822,7 +824,7 @@ let fetch_thumbnails m wanted =
         end
         else
           match
-            G.Thumbnail.fetch
+            G.Thumbnail.fetch m.web
               ~url:(G.Thumbnail.url console kind ~name:g.name)
               file
           with
@@ -1588,6 +1590,7 @@ let () =
             (Haiku.error_to_string e)));
   let f = folders () in
   Eio_main.run @@ fun env ->
+  Eio.Switch.run @@ fun sw ->
   let library, moved = load_library f in
   let credit (e : G.Emulator.t) =
     Printf.sprintf "%s games are played by %s, %s"
@@ -1605,6 +1608,10 @@ let () =
       maker = "Sente";
       since = 2026;
     }
+  in
+  let mono_clock = Eio.Stdenv.mono_clock env in
+  let web =
+    Guitype_web.create ~sw ~net:(Eio.Stdenv.net env) ~mono_clock ~about
   in
   App.main ~id:signature ~about (fun () ->
       (match
@@ -1636,6 +1643,7 @@ let () =
       let m =
         {
           folders = f;
+          web;
           database = lazy (G.Database.load (Filename.concat f.data "games.tsv"));
           library;
           set_library;
@@ -1713,7 +1721,6 @@ let () =
          uninstalled elsewhere, as by Bento or a package file opened in
          Tracker, so Games looks for its emulators, PC games and repositories
          again every few seconds, which costs a few stats. *)
-      let mono_clock = Eio.Stdenv.mono_clock env in
       (* A repository added, deleted, enabled or refreshed elsewhere, by
          pkgman or Bento, rewrites its file in the system's cache of them. *)
       let cache = Eio.Path.(Eio.Stdenv.fs env / repositories_cache) in
