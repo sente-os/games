@@ -1020,17 +1020,15 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
           <Progress value=(Option.value (downloaded ()) ~default:0.) />)
       </Show>
       <Row>
-        <Frame width=(At_least 20.)>
-          <Column>
-            <Paragraph>
-              (field (fun g ->
-                   match g.description with
-                   | "" -> "Games knows nothing more of this game."
-                   | description -> description))
-            </Paragraph>
-            <Glue />
-          </Column>
-        </Frame>
+        <Column>
+          <Paragraph>
+            (field (fun g ->
+                 match g.description with
+                 | "" -> "Games knows nothing more of this game."
+                 | description -> description))
+          </Paragraph>
+          <Glue />
+        </Column>
         <Column>
           <Details>
             <Details.Item name="Console">
