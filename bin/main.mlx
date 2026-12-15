@@ -1080,20 +1080,22 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
 (* Games' settings, laid out as its library is: every emulator Games
    supports on the left, as Haiku's Input lists its devices, and the one
    chosen on the right as Bento shows a package, then its consoles'
-   controllers as Bento's cards. A controller's card opens the player's
-   Controls for it until guitype reads game pads. *)
+   controllers as Bento's cards, three across at most, which is as wide as
+   the window grows. A controller's card opens the player's Controls for it
+   until guitype reads game pads. *)
 let settings_window m ~emulator ~set_emulator ~close =
   let data_file name = Filename.concat m.folders.data name in
-  let emulator_icon (e : G.Emulator.t) =
+  let console_icon ~suffix (e : G.Emulator.t) =
     match G.Console.of_emulator e with
-    | c :: _ -> Icon.Picture (data_file ("consoles/" ^ c.id ^ ".png"))
+    | c :: _ -> Icon.Picture (data_file ("consoles/" ^ c.id ^ suffix ^ ".png"))
     | [] -> Icon.File (player m.folders)
   in
   let lines () =
     Sidebar.Heading "Emulators"
     :: List.map
          (fun (e : G.Emulator.t) ->
-           Sidebar.Entry { icon = emulator_icon e; text = e.name; value = e })
+           Sidebar.Entry
+             { icon = console_icon ~suffix:"" e; text = e.name; value = e })
          G.Emulator.all
   in
   let e () = (R.get emulator : G.Emulator.t) in
@@ -1154,7 +1156,7 @@ let settings_window m ~emulator ~set_emulator ~close =
       <Scroll border=false>
         <Banner
           background=(Some (data_file "background.jpg"))
-          icon=(Some (emulator_icon (e ())))>
+          icon=(Some (console_icon ~suffix:"-large" (e ())))>
           (e ()).name
         </Banner>
         <Column margin=Window_spacing spacing=(Ems 1.)>
@@ -1203,7 +1205,7 @@ let settings_window m ~emulator ~set_emulator ~close =
           </Row>
           <Heading>"Controllers"</Heading>
           <For
-            layout=(Grid 18.)
+            layout=(Bounded_grid { width = 18.; most_columns = 3 })
             key=(fun (c : G.Console.t) -> c.id)
             each=(consoles ())>
             controller

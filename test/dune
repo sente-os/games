@@ -3,6 +3,7 @@
  (modules test_games)
  (deps
   ../package/src/Systems.cpp
+  (glob_files ../package/src/data/consoles/*.png)
   ../package/ports/fceumm_libretro/build.sh
   ../package/ports/genesis_plus_gx_libretro/build.sh
   ../package/ports/mupen64plus_next_libretro/build.sh)

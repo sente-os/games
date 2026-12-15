@@ -314,14 +314,24 @@ let repository () =
   offers "nothing while disabled" false Disabled "julius"
 
 (* Each emulator plays some console's games, and each console's emulator is
-   one Games knows, so the sidebar and the emulators' pages agree. *)
+   one Games knows, so the sidebar and the emulators' pages agree. Its first
+   console's large picture is the one its page in the settings shows. *)
 let emulators_consoles () =
   List.iter
     (fun (e : G.Emulator.t) ->
       Alcotest.(check bool)
         (e.name ^ " plays a console's games")
         true
-        (not (List.is_empty (G.Console.of_emulator e))))
+        (not (List.is_empty (G.Console.of_emulator e)));
+      List.iteri
+        (fun i (c : G.Console.t) ->
+          if i = 0 then
+            Alcotest.(check bool)
+              (c.name ^ " has a large picture")
+              true
+              (Sys.file_exists
+                 ("../package/src/data/consoles/" ^ c.id ^ "-large.png")))
+        (G.Console.of_emulator e))
     G.Emulator.all;
   Alcotest.check strings "Genesis Plus GX's" [ "md"; "sms"; "gg" ]
     (List.map

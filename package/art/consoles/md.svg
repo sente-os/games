@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+ <defs>
+  <linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5c5c60"/><stop offset="0.08" stop-color="#434347"/><stop offset="1" stop-color="#2b2b2e"/></linearGradient>
+  <linearGradient id="front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2a2d"/><stop offset="1" stop-color="#131315"/></linearGradient>
+  <linearGradient id="ring" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a7a80"/><stop offset="0.5" stop-color="#3c3c40"/><stop offset="1" stop-color="#19191b"/></linearGradient>
+  <linearGradient id="disc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#39393d"/><stop offset="1" stop-color="#505056"/></linearGradient>
+  <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a3e"/><stop offset="1" stop-color="#222225"/></linearGradient>
+  <linearGradient id="key" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2f2f2"/><stop offset="1" stop-color="#a9a9ad"/></linearGradient>
+ </defs>
+ <!-- the shell, and its front edge -->
+ <rect x="16" y="96" width="480" height="348" rx="30" fill="url(#front)" stroke="#0d0d0e" stroke-width="4"/>
+ <rect x="18" y="98" width="476" height="296" rx="28" fill="url(#body)"/>
+ <path d="M46 100h420c14 0 26 10 27 26c-4 -12 -14 -19 -27 -19h-420c-13 0 -23 7 -27 19c1 -16 13 -26 27 -26z" fill="#fff" fill-opacity="0.4"/>
+ <!-- vents -->
+ <g fill="#151517"><rect x="38" y="136" width="84" height="13" rx="6"/><rect x="38" y="164" width="76" height="13" rx="6"/><rect x="38" y="192" width="72" height="13" rx="6"/><rect x="38" y="220" width="72" height="13" rx="6"/></g>
+ <g fill="#fff" fill-opacity="0.16"><rect x="38" y="150" width="84" height="3"/><rect x="38" y="178" width="76" height="3"/><rect x="38" y="206" width="72" height="3"/><rect x="38" y="234" width="72" height="3"/></g>
+ <!-- the round of the cartridge slot -->
+ <circle cx="306" cy="216" r="150" fill="#000" fill-opacity="0.35"/>
+ <circle cx="306" cy="208" r="146" fill="url(#ring)" stroke="#111113" stroke-width="4"/>
+ <circle cx="306" cy="208" r="124" fill="url(#disc)" stroke="#1a1a1c" stroke-width="4"/>
+ <path d="M166 180a146 146 0 0 1 280 0a148 140 0 0 0 -280 0z" fill="#fff" fill-opacity="0.22"/>
+ <rect x="208" y="146" width="196" height="50" rx="12" fill="#0c0c0d" stroke="#6a6a70" stroke-width="4"/>
+ <path d="M306 150v42" stroke="#2c2c2f" stroke-width="4"/>
+ <path d="M236 254h140l-14 46h-112z" fill="#1a1a1c"/>
+ <rect x="268" y="264" width="76" height="20" rx="4" fill="#d9ac3c"/>
+ <!-- the switches -->
+ <path d="M44 262h104c10 46 36 80 74 100v22h-178z" fill="url(#panel)" stroke="#141416" stroke-width="4"/>
+ <rect x="62" y="286" width="30" height="76" rx="6" fill="#0d0d0e"/><rect x="66" y="290" width="22" height="34" rx="4" fill="url(#key)"/>
+ <rect x="112" y="334" width="62" height="28" rx="6" fill="url(#key)" stroke="#0d0d0e" stroke-width="4"/>
+ <circle cx="124" cy="300" r="8" fill="#e5262b"/>
+ <!-- a light stripe where its name is, and the ports in front -->
+ <rect x="350" y="362" width="118" height="10" rx="5" fill="#d4d4d8"/>
+ <g fill="#050505" stroke="#48484c" stroke-width="3"><rect x="294" y="406" width="74" height="24" rx="6"/><rect x="386" y="406" width="74" height="24" rx="6"/></g>
+ <circle cx="70" cy="418" r="9" fill="#050505" stroke="#48484c" stroke-width="3"/>
+</svg>
