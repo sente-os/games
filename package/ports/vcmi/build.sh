@@ -5,6 +5,7 @@ DESCRIPTION="Plays Heroes of Might and Magic III, with its expansions, from the 
 files of an installed copy: in a window or full screen, at any resolution. A \
 game of Games', which starts it with the files it copied into its own \
 folder."
+CATEGORIES="games"
 LICENSE="GNU GPL v2" COPYRIGHT="2007-2026 VCMI team"
 HOMEPAGE="https://vcmi.eu"
 . "$(dirname "$0")/../lib.sh"
@@ -63,4 +64,4 @@ cp -P $PREFIX/develop/lib/lib{boost_*,tbb}.so.* "$STAGE$PREFIX/$GAME/lib/"
 add_resources "$STAGE$PREFIX/$GAME/vcmiclient" vcmi.rdef
 
 # Haiku has OpenGL in a package; air/OS in the system itself.
-if [ "$ARCH" = x86_64 ]; then create_package lib:libgl; else create_package; fi
+if [ "$ARCH" = x86_64 ]; then create_package games lib:libgl; else create_package games; fi

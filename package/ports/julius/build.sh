@@ -4,6 +4,7 @@ SUMMARY="Julius, an open engine for Caesar III"
 DESCRIPTION="Plays Caesar III, the city-building game of ancient Rome, from the \
 files of an installed copy: in a window or full screen, at any resolution. A game \
 of Games', which starts it with the files it copied into its own folder."
+CATEGORIES="games"
 LICENSE="GNU AGPL v3" COPYRIGHT="2018-2025 Bianca van Schaik and Julius contributors"
 HOMEPAGE="https://github.com/bvschaik/julius"
 . "$(dirname "$0")/../lib.sh"
@@ -45,4 +46,4 @@ add_resources "$APP" Julius.rdef
 
 add_license LICENSE.txt
 # Haiku has OpenGL in a package; air/OS in the system itself.
-if [ "$ARCH" = x86_64 ]; then create_package lib:libgl; else create_package; fi
+if [ "$ARCH" = x86_64 ]; then create_package games lib:libgl; else create_package games; fi

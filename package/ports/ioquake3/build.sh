@@ -5,6 +5,7 @@ DESCRIPTION="Plays Quake III Arena and Team Arena, the arena shooters, from the 
 files of an installed copy: in a window or full screen, alone against bots or \
 over the network. A game of Games', which starts it with the files it copied \
 into its own folder."
+CATEGORIES="games"
 LICENSE="GNU GPL v2" COPYRIGHT="1999-2005 id Software, Inc.; 2005-2026 ioquake3 contributors"
 HOMEPAGE="https://ioquake3.org"
 . "$(dirname "$0")/../lib.sh"
@@ -46,4 +47,4 @@ cp -R build/Release/{ioquake3,baseq3,missionpack} "$GAME/"
 add_resources "$APP" ioquake3.rdef
 
 # Haiku has OpenGL in a package; air/OS in the system itself.
-if [ "$ARCH" = x86_64 ]; then create_package lib:libgl; else create_package; fi
+if [ "$ARCH" = x86_64 ]; then create_package games lib:libgl; else create_package games; fi
