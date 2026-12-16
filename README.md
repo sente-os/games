@@ -3,6 +3,8 @@
 A library of games for [Haiku](https://www.haiku-os.org) and
 [air/OS](https://airos.works).
 
+![Games on the desktop](https://raw.githubusercontent.com/sente-os/packages/main/registry/games/screenshot-1.png)
+
 It plays Mega Drive, Master System, Game Gear, NES and Nintendo 64 games, from
 the keyboard or a game pad, each with a page of its cover, description and screenshots. PC
 games are installed from their pages.
