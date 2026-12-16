@@ -1181,8 +1181,7 @@ let settings_window m ~emulator ~set_emulator ~close =
         <Column margin=Window_spacing spacing=(Ems 1.)>
           <Row>
             <Label>("Plays " ^ G.Console.names (consoles ()))</Label>
-            <Glue />
-            <Label>(state ())</Label>
+            <Label align=Right>(state ())</Label>
             <Button
               enabled=(Option.is_none (changing ())
                       && (is_installed () || installable m (e ()).package))
