@@ -49,4 +49,4 @@ echo "https://pkg.getsente.io/$SYSTEM/$ARCH" > "$STAGE$PREFIX/data/Games/reposit
 deskbar_menu Games
 # The emulators are packages of their own (ports/), released beside Games and
 # installed from its library.
-create_package lib:libgmp
+create_package
