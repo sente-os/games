@@ -14,6 +14,9 @@ module Banner = Views.Banner
 module Covers = Views.Covers
 module Gallery = Views.Gallery
 
+(* The program's file, whose icon it wears: Deskbar starts it by a link in its
+   menu, which has none. *)
+let program = Unix.realpath Sys.executable_name
 let signature = "application/x-vnd.sente-games"
 let game_type = "application/x-vnd.sente-game"
 
@@ -1184,6 +1187,7 @@ let settings_window m ~emulator ~set_emulator ~close =
   <Window
     title="Games settings"
     size=(64., 36.)
+    document=true
     margin=No_spacing
     shortcuts=[ (Key.Escape, close) ]
     on_close=close>
@@ -1455,7 +1459,7 @@ let games m =
         }
     in
     Sidebar.Heading "Library"
-    :: entry (Icon.File Sys.executable_name) "All games"
+    :: entry (Icon.File program) "All games"
          (R.get m.library @ R.get m.native)
          All
     :: List.map

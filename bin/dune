@@ -10,6 +10,7 @@
   eio.unix
   eio_main
   logs
-  mtime)
+  mtime
+  unix)
  (preprocess
   (pps ppx_guitype)))
