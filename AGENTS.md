@@ -23,7 +23,8 @@ finds nothing elsewhere.
 ```
 games/        what it knows of games: consoles, emulators, the library, the
               catalogue, Sente's repository
-views/        covers, galleries and banners its pages are made of
+views/        covers, galleries and banners its pages are made of, and the
+              foot that says what is going on under any of them
 bin/          the library's window, its settings window (the
               emulators, each with its controllers), and its Repositories window, Bento's, changed there
               first

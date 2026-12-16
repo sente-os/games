@@ -202,12 +202,18 @@ let contains ~sub text =
   in
   from 0
 
-(* A native game's or an emulator's package being installed or uninstalled,
-   and how much of it is downloaded, while it is. *)
+(* Where a change of a package has got to. *)
+type stage =
+  | Checking  (** The repositories' checksums, fetched before anything. *)
+  | Downloading of float
+  | Applying
+
+(* A native game's or an emulator's package being installed or uninstalled. *)
 type changing = {
   package : string;
+  title : string;
   change : Package_kit.change;
-  downloaded : float option;
+  stage : stage;
 }
 
 type model = {
@@ -527,17 +533,26 @@ let launch m (g : G.Game.t) (n : G.Game.native) =
    [App.fork] makes one: a click's handler shows nothing it changes until it
    returns. *)
 let change m ~package ~title change ~confirm =
+  let at stage =
+    R.set m.set_changing (Some { package; title; change; stage })
+  in
   match (R.get m.changing, R.get m.status) with
   | Some _, _ | None, Working _ -> false
   | None, Idle -> (
-      R.set m.set_changing (Some { package; change; downloaded = None });
+      at
+        (match change with
+        | Install | Update -> Checking
+        | Uninstall -> Applying);
       let result =
         Package_kit.change change [ package ] ~confirm ~on_progress:(function
-          | Downloading { fraction; _ } ->
-              R.set m.set_changing
-                (Some { package; change; downloaded = Some fraction })
-          | Applying ->
-              R.set m.set_changing (Some { package; change; downloaded = None }))
+          | Downloading { package = file; fraction } ->
+              (* The checksums are fetched as packages are, under their own
+                 names. *)
+              at
+                (if String.ends_with ~suffix:".hpkg" file then
+                   Downloading fraction
+                 else Checking)
+          | Applying -> at Applying)
       in
       R.set m.set_changing None;
       reload m;
@@ -554,6 +569,22 @@ let change m ~package ~title change ~confirm =
           Dialog.tell ~kind:Stop
             (Printf.sprintf "Games could not %s %s.\n\n%s" verb title why);
           false)
+
+(* What a window's foot says is going on: only an install has a bar, empty
+   until it downloads and full once it has. *)
+let going_on m : Views.Foot.going_on option =
+  match (R.get m.changing, R.get m.status) with
+  | Some { title; change = Uninstall; _ }, _ ->
+      Some { doing = "Uninstalling " ^ title; part = None }
+  | Some { title; change = Install | Update; stage; _ }, _ ->
+      Some
+        (match stage with
+        | Checking -> { doing = "Checking the repositories"; part = Some 0. }
+        | Downloading part ->
+            { doing = "Downloading " ^ title; part = Some part }
+        | Applying -> { doing = "Installing " ^ title; part = Some 1. })
+  | None, Working doing -> Some { doing; part = None }
+  | None, Idle -> None
 
 let install m ~package ~title =
   App.fork (fun () ->
@@ -944,7 +975,6 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
     | (Some _ | None), _ -> None
   in
   let busy () = Option.is_some (changing ()) in
-  let downloaded () = Option.bind (changing ()) (fun c -> c.downloaded) in
   let removable () =
     match R.get game with
     | Some { kind = Native n; _ } -> installed m n
@@ -952,20 +982,17 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
     | None -> false
   in
   let state () =
-    match
-      (Option.map (fun c -> c.change) (changing ()), native (), R.get game)
-    with
-    | Some Package_kit.Uninstall, _, _ -> "Uninstalling…"
-    | Some (Install | Update), _, _ -> "Installing…"
-    | None, _, _ when Option.is_some (needed ()) -> (
+    match (native (), R.get game) with
+    | _, _ when busy () -> ""
+    | _, _ when Option.is_some (needed ()) -> (
         match (needed (), console ()) with
         | Some (package, _), Some c ->
             not_installed m package ~text:("Needs " ^ c.emulator.name)
         | Some (package, _), None ->
             not_installed m package ~text:"Not installed"
         | None, (Some _ | None) -> "")
-    | None, Some _, _ | None, None, None -> ""
-    | None, None, Some g ->
+    | Some _, _ | None, None -> ""
+    | None, Some g ->
         let last =
           match Haiku.Attribute.read ~name:"Game:Played" g.path with
           | Some (Time t) -> Some t
@@ -1034,10 +1061,6 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
         <Label truncate=true>(state ())</Label>
         <Glue />
       </Row>
-      <Show when_=(Option.is_some (downloaded ()))>
-        (fun () ->
-          <Progress value=(Option.value (downloaded ()) ~default:0.) />)
-      </Show>
       <Row>
         <Column>
           <Paragraph>
@@ -1134,16 +1157,15 @@ let settings_window m ~emulator ~set_emulator ~close =
     | Some c when String.equal c.package (e ()).package -> Some c
     | Some _ | None -> None
   in
-  let downloaded () = Option.bind (changing ()) (fun c -> c.downloaded) in
   let is_installed () = has_emulator m (e ()) in
-  (* Beside its button, as Bento says how a change is going: what is
-     happening, or why it cannot be installed. *)
+  (* Beside its button: why it cannot be installed. *)
   let state () =
-    match Option.map (fun c -> c.change) (changing ()) with
-    | Some Package_kit.Uninstall -> "Uninstalling…"
-    | Some (Install | Update) -> "Installing…"
-    | None when is_installed () || installable m (e ()).package -> ""
-    | None -> not_installed m (e ()).package ~text:""
+    if
+      Option.is_some (changing ())
+      || is_installed ()
+      || installable m (e ()).package
+    then ""
+    else not_installed m (e ()).package ~text:""
   in
   let on_click () =
     if is_installed () then uninstall_emulator m (e ())
@@ -1172,64 +1194,63 @@ let settings_window m ~emulator ~set_emulator ~close =
         on_select=(R.set set_emulator)
       />
       <Separator />
-      <Scroll border=false>
-        <Banner
-          background=(Some (data_file "background.jpg"))
-          icon=(Some (console_icon ~suffix:"-large" (e ())))>
-          (e ()).name
-        </Banner>
-        <Column margin=Window_spacing spacing=(Ems 1.)>
-          <Row>
-            <Label>("Plays " ^ G.Console.names (consoles ()))</Label>
-            <Label align=Right>(state ())</Label>
-            <Button
-              enabled=(Option.is_none (changing ())
-                      && (is_installed () || installable m (e ()).package))
-              on_click>
-              (if is_installed () then "Uninstall" else "Install")
-            </Button>
-          </Row>
-          <Show when_=(Option.is_some (downloaded ()))>
-            (fun () ->
-              <Progress value=(Option.value (downloaded ()) ~default:0.) />)
-          </Show>
-          <Separator />
-          <Row spacing=(Ems 2.5)>
-            <Column>
-              <Paragraph>
-                (match package () with
-                | Some { description = ""; _ } | None -> (e ()).credit
-                | Some { description; _ } -> description)
-              </Paragraph>
-              <Glue />
-            </Column>
-            <Details>
-              <Details.Item name="Version">
-                (match package () with
-                | Some p when is_installed () -> p.version
-                | Some _ | None -> "Not installed")
-              </Details.Item>
-              <Details.Item name="Licence">
-                (given (fun p -> p.licenses))
-              </Details.Item>
-              <Details.Item name="Made by">
-                (given (fun p -> p.copyrights))
-              </Details.Item>
-              <Details.Item name="Repository">
-                (if installable m (e ()).package then G.Repository.name
-                 else "Not offered")
-              </Details.Item>
-            </Details>
-          </Row>
-          <Heading>"Controllers"</Heading>
-          <For
-            layout=(Bounded_grid { width = 18.; most_columns = 3 })
-            key=(fun (c : G.Console.t) -> c.id)
-            each=(consoles ())>
-            controller
-          </For>
-        </Column>
-      </Scroll>
+      <Column spacing=No_spacing>
+        <Scroll border=false>
+          <Banner
+            background=(Some (data_file "background.jpg"))
+            icon=(Some (console_icon ~suffix:"-large" (e ())))>
+            (e ()).name
+          </Banner>
+          <Column margin=Window_spacing spacing=(Ems 1.)>
+            <Row>
+              <Label>("Plays " ^ G.Console.names (consoles ()))</Label>
+              <Label align=Right>(state ())</Label>
+              <Button
+                enabled=(Option.is_none (changing ())
+                        && (is_installed () || installable m (e ()).package))
+                on_click>
+                (if is_installed () then "Uninstall" else "Install")
+              </Button>
+            </Row>
+            <Separator />
+            <Row spacing=(Ems 2.5)>
+              <Column>
+                <Paragraph>
+                  (match package () with
+                  | Some { description = ""; _ } | None -> (e ()).credit
+                  | Some { description; _ } -> description)
+                </Paragraph>
+                <Glue />
+              </Column>
+              <Details>
+                <Details.Item name="Version">
+                  (match package () with
+                  | Some p when is_installed () -> p.version
+                  | Some _ | None -> "Not installed")
+                </Details.Item>
+                <Details.Item name="Licence">
+                  (given (fun p -> p.licenses))
+                </Details.Item>
+                <Details.Item name="Made by">
+                  (given (fun p -> p.copyrights))
+                </Details.Item>
+                <Details.Item name="Repository">
+                  (if installable m (e ()).package then G.Repository.name
+                   else "Not offered")
+                </Details.Item>
+              </Details>
+            </Row>
+            <Heading>"Controllers"</Heading>
+            <For
+              layout=(Bounded_grid { width = 18.; most_columns = 3 })
+              key=(fun (c : G.Console.t) -> c.id)
+              each=(consoles ())>
+              controller
+            </For>
+          </Column>
+        </Scroll>
+        <Views.Foot going_on=(going_on m) />
+      </Column>
     </Row>
   </Window>
 
@@ -1562,9 +1583,12 @@ let games m =
         on_select=(fun source -> go { source; page = None })
       />
       <Separator />
-      <Pages shown=(match (place ()).page with None -> 0 | Some _ -> 1)>
-        grid page_view
-      </Pages>
+      <Column spacing=No_spacing>
+        <Pages shown=(match (place ()).page with None -> 0 | Some _ -> 1)>
+          grid page_view
+        </Pages>
+        <Views.Foot going_on=(going_on m) />
+      </Column>
     </Row>
   </Window>;
   Window.while_ repositories_shown (fun () ->

@@ -206,6 +206,38 @@ let a_banner_follows () =
       shown t [ "canvas \"B2\""; "  - b.jpg" ])
     ()
 
+let a_foot_comes_and_goes () =
+  let going_on, set = R.create_signal None in
+  let app () = window <Views.Foot going_on=(R.get going_on) /> in
+  headless app
+    (fun t ->
+      (* What it has of these, whatever holds them. *)
+      let says going_on expected =
+        R.set set going_on;
+        Headless.settle t;
+        let parts = [ "separator"; "label"; "progress" ] in
+        Alcotest.(check (list string))
+          "said" expected
+          (List.filter
+             (fun line ->
+               List.exists (fun p -> String.starts_with ~prefix:p line) parts)
+             (List.map String.trim
+                (String.split_on_char '\n' (Headless.screen t))))
+      in
+      says None [];
+      says
+        (Some { Views.Foot.doing = "Downloading Sonic"; part = Some 0.5 })
+        [
+          "separator";
+          "label \"Downloading Sonic\"";
+          "progress \"0.5\" [width 18]";
+        ];
+      says
+        (Some { doing = "Uninstalling Sonic"; part = None })
+        [ "separator"; "label \"Uninstalling Sonic\"" ];
+      says None [])
+    ()
+
 let () =
   Alcotest.run "views"
     [
@@ -221,5 +253,7 @@ let () =
             covers_draw_what_is_seen;
           Alcotest.test_case "a gallery opens" `Quick a_gallery_opens;
           Alcotest.test_case "a banner follows" `Quick a_banner_follows;
+          Alcotest.test_case "a foot comes and goes" `Quick
+            a_foot_comes_and_goes;
         ] );
     ]
