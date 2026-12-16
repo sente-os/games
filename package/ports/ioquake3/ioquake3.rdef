@@ -1,0 +1,6 @@
+resource app_signature "application/x-vnd.ioquake3";
+resource app_flags B_SINGLE_LAUNCH;
+resource app_version {
+	major = 1, middle = 36, minor = 0, variety = B_APPV_FINAL, internal = 0,
+	short_info = "ioquake3", long_info = "ioquake3, an engine for Quake III Arena"
+};
