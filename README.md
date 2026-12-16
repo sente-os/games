@@ -1,13 +1,25 @@
 # Games
 
-A library of games for [Haiku](https://www.haiku-os.org) and
-[air/OS](https://airos.works).
+A library of games for [Haiku](https://www.haiku-os.org) and [air/OS](https://airos.works).
+Old consoles and PC games on one shelf: open one and play.
 
-![Games on the desktop](https://raw.githubusercontent.com/sente-os/packages/main/registry/games/screenshot-1.png)
+[![ci](https://img.shields.io/github/actions/workflow/status/sente-os/games/ci.yml?branch=main&label=ci)](https://github.com/sente-os/games/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/sente-os/games?label=release)](https://github.com/sente-os/games/releases)
+[![licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+![Haiku and air/OS](https://img.shields.io/badge/for-Haiku%20%C2%B7%20air%2FOS-f2cb5c)
 
-It plays Mega Drive, Master System, Game Gear, NES and Nintendo 64 games, from
-the keyboard or a game pad, each with a page of its cover, description and screenshots. PC
-games are installed from their pages.
+<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/games/screenshot-2.png" width="820" alt="The PC games in Games, as boxes on a shelf"></p>
+
+## Features
+
+- **Consoles**: Mega Drive, Master System, Game Gear, NES and Nintendo 64.
+- **PC games**: each installed from its page.
+- **A page for each game**: its cover, what it is about, and its screenshots.
+- **Keyboard or game pad**: every button yours to set.
+
+<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/games/screenshot-3.png" width="820" alt="OpenTTD's page in Games"></p>
+
+<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/games/screenshot-6.png" width="820" alt="A Mega Drive pad, and the key for each of its buttons"></p>
 
 ## Install
 
@@ -25,11 +37,14 @@ pkgman add-repo https://pkg.getsente.io/airos/arm64
 pkgman install games
 ```
 
-Games needs nothing else: PC games lists what Sente's repository has, each
-installed from its page, its settings (Alt+comma) every emulator, each with
-Install and its consoles' controllers, and a game whose emulator is missing
-has Install where Play would be. Each emulator is a release of its own here,
-apart from Games', so both are to be had without the repository:
-`pkgman install ./games-*.hpkg`, and the emulators wanted beside it. Games then
-adds Sente's repository the first time it runs, for the rest; Repositories…, in
-its Games menu, turns it off and on.
+A game whose emulator is missing has Install where Play would be, and Games'
+settings list every emulator. Games adds Sente's repository for these the first time it
+runs; Repositories…, in its Games menu, turns it off and on.
+
+## Contributing
+
+See [AGENTS.md](AGENTS.md).
+
+## Licence
+
+MIT, copyright Sente. See [LICENSE](LICENSE).
