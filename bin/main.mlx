@@ -1235,33 +1235,24 @@ let settings_window m ~emulator ~set_emulator ~close =
   </Window>
 
 let games m =
-  let place, set_place = R.create_signal { source = All; page = None } in
-  let behind, set_behind = R.create_signal [] in
-  let ahead, set_ahead = R.create_signal [] in
-  let go next =
-    if not (same_place next (R.get place)) then begin
-      R.update set_behind (List.cons (R.get place));
-      R.set set_ahead [];
-      R.set set_place next
-    end
+  let places, set_places =
+    R.create_signal (G.History.make { source = All; page = None })
   in
-  let step ~from ~set_from ~onto =
-    match R.get from with
-    | [] -> ()
-    | next :: rest ->
-        R.set set_from rest;
-        R.update onto (List.cons (R.get place));
-        R.set set_place next
+  let place () = G.History.now (R.get places) in
+  let go next = R.update set_places (G.History.go ~equal:same_place next) in
+  let back () =
+    Option.iter (R.set set_places) (G.History.back (R.get places))
   in
-  let back () = step ~from:behind ~set_from:set_behind ~onto:set_ahead in
-  let forward () = step ~from:ahead ~set_from:set_ahead ~onto:set_behind in
+  let forward () =
+    Option.iter (R.set set_places) (G.History.forward (R.get places))
+  in
   let query, set_query = R.create_signal "" in
   (* Typing searches the games shown, and shows them. *)
   let on_search text =
     R.set set_query text;
-    R.update set_place (fun p -> { p with page = None })
+    R.update set_places (G.History.change (fun p -> { p with page = None }))
   in
-  let source () = (R.get place).source in
+  let source () = (place ()).source in
   let of_console console =
     List.filter
       (fun (g : G.Game.t) ->
@@ -1372,9 +1363,7 @@ let games m =
               kind words;
         }
   in
-  let page =
-    R.create_memo (fun () -> Option.bind (R.get place).page (find m))
-  in
+  let page = R.create_memo (fun () -> Option.bind (place ()).page (find m)) in
   (* A console game's pictures, fetched when its page opens. *)
   R.create_effect (fun () ->
       match R.get page with
@@ -1398,9 +1387,7 @@ let games m =
   let remove (g : G.Game.t) =
     match g.kind with
     | Native n -> if installed m n then uninstall m g n
-    | Console _ -> (
-        move_to_trash m g;
-        match (R.get place).page with Some _ -> back () | None -> ())
+    | Console _ -> move_to_trash m g
   in
   let add () =
     match Dialog.open_files ~title:"Add game files" ~button:"Add" () with
@@ -1410,11 +1397,30 @@ let games m =
   (* A console is in the library while its emulator is installed, as a
      device's games are; the emulators are installed from Games' settings. *)
   let playable_console (c : G.Console.t) = has_emulator m c.emulator in
+  (* A console's games close as its emulator goes, and a game's page as the
+     game does: its file in the Trash, or its package uninstalled and not in
+     Sente's repository. *)
   R.create_effect (fun () ->
-      match source () with
-      | Console c when not (playable_console c) ->
-          R.set set_place { source = All; page = None }
-      | Console _ | All | Native -> ());
+      let games = R.get m.library @ R.get m.native in
+      let emulators = R.get m.emulators in
+      let listed = function
+        | All | Native -> true
+        | Console (c : G.Console.t) ->
+            List.exists (G.Emulator.equal c.emulator) emulators
+      in
+      let there p =
+        listed p.source
+        && Option.fold ~none:true
+             ~some:(fun path ->
+               List.exists
+                 (fun (g : G.Game.t) -> String.equal g.path path)
+                 games)
+             p.page
+      in
+      let instead p =
+        { source = (if listed p.source then p.source else All); page = None }
+      in
+      R.update set_places (G.History.keep ~equal:same_place ~there ~instead));
   let lines () =
     let picture name = Icon.Picture (Filename.concat m.folders.data name) in
     let entry icon name games value =
@@ -1445,11 +1451,11 @@ let games m =
       <Text_field label="Search:" text=(R.get query) on_change=on_search />
     </Frame>
   in
-  let has list () = match R.get list with [] -> false | _ :: _ -> true in
+  let can step () = Option.is_some (step (R.get places)) in
   let toolbar =
     <Navigator>
-      <Navigator.Back enabled=(has behind ()) on_click=back />
-      <Navigator.Forward enabled=(has ahead ()) on_click=forward />
+      <Navigator.Back enabled=(can G.History.back ()) on_click=back />
+      <Navigator.Forward enabled=(can G.History.forward ()) on_click=forward />
       <Glue />
       search
     </Navigator>
@@ -1511,7 +1517,7 @@ let games m =
       selected=(fun path ->
                  Option.equal String.equal (Some path) (R.get selected))
       on_select=(R.set set_selected)
-      on_open=(fun value -> go { (R.get place) with page = Some value })
+      on_open=(fun value -> go { (place ()) with page = Some value })
       on_delete=(fun value -> Option.iter remove (find m value))
       empty=(empty ())
     />
@@ -1557,7 +1563,7 @@ let games m =
         on_select=(fun source -> go { source; page = None })
       />
       <Separator />
-      <Pages shown=(match (R.get place).page with None -> 0 | Some _ -> 1)>
+      <Pages shown=(match (place ()).page with None -> 0 | Some _ -> 1)>
         grid page_view
       </Pages>
     </Row>

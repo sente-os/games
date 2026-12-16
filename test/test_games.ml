@@ -524,6 +524,44 @@ let game_settings () =
   Alcotest.check strings "none named" []
     (S.options (native "weather") Full_screen)
 
+let history () =
+  let module H = G.History in
+  let go place = H.go ~equal:String.equal place in
+  let keep gone =
+    H.keep ~equal:String.equal
+      ~there:(fun place -> not (List.mem place gone))
+      ~instead:(fun _ -> "shelf")
+  in
+  let rec all step t =
+    match step t with None -> [] | Some t -> H.now t :: all step t
+  in
+  let is name ~behind ~now ~ahead t =
+    Alcotest.check strings (name ^ ", behind") behind (all H.back t);
+    Alcotest.(check string) (name ^ ", now") now (H.now t);
+    Alcotest.check strings (name ^ ", ahead") ahead (all H.forward t)
+  in
+  let step f t = Option.value (f t) ~default:t in
+  let been = H.make "shelf" |> go "a" |> go "shelf" |> go "b" in
+  is "gone to" ~behind:[ "shelf"; "a"; "shelf" ] ~now:"b" ~ahead:[] been;
+  is "where it is already" ~behind:[ "shelf"; "a"; "shelf" ] ~now:"b" ~ahead:[]
+    (go "b" been);
+  is "back" ~behind:[ "a"; "shelf" ] ~now:"shelf" ~ahead:[ "b" ]
+    (step H.back been);
+  is "elsewhere from there" ~behind:[ "shelf"; "a"; "shelf" ] ~now:"c" ~ahead:[]
+    (go "c" (step H.back been));
+  is "changed" ~behind:[ "shelf"; "a"; "shelf" ] ~now:"B" ~ahead:[]
+    (H.change String.uppercase_ascii been);
+  is "all there" ~behind:[ "shelf"; "a"; "shelf" ] ~now:"b" ~ahead:[]
+    (keep [] been);
+  is "the one shown gone" ~behind:[ "a"; "shelf" ] ~now:"shelf" ~ahead:[]
+    (keep [ "b" ] been);
+  is "one behind gone" ~behind:[ "shelf" ] ~now:"b" ~ahead:[]
+    (keep [ "a" ] been);
+  is "one ahead gone" ~behind:[ "a"; "shelf" ] ~now:"shelf" ~ahead:[]
+    (keep [ "b" ] (step H.back been));
+  is "all but the shelf gone" ~behind:[] ~now:"shelf" ~ahead:[]
+    (keep [ "a"; "b" ] been)
+
 let () =
   Alcotest.run "games"
     [
@@ -548,6 +586,7 @@ let () =
           Alcotest.test_case "players" `Quick players;
           Alcotest.test_case "play time" `Quick played;
           Alcotest.test_case "each game's settings" `Quick game_settings;
+          Alcotest.test_case "back and forward" `Quick history;
           Alcotest.test_case "Cartridge's files" `Quick from_cartridge;
         ] );
     ]
