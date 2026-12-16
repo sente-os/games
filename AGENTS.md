@@ -39,7 +39,7 @@ package/      its package's build and icons; src/, the player
 - A console is an entry in `games/console.ml`, one with its pad's buttons in
   the player's `package/src/Systems.cpp`, and its emulator in
   `games/emulator.ml`: a libretro core whose recipe is in `package/ports/`,
-  which Games' release builds and releases beside it.
+  released alone by *Release a port*; Games' own release builds none.
 - Games requires no emulator and no game. It lists every native game Sente's
   repository has, installed or not, each with a page that installs or
   uninstalls it, and every emulator in its settings, each with Install or

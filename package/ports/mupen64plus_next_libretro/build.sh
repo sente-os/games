@@ -11,7 +11,7 @@ HOMEPAGE="https://github.com/libretro/mupen64plus-libretro-nx"
 # recompiler of the RSP, whose gigabyte of address space is not to be had.
 # In a Git checkout, git apply skips every file of a patch and says nothing,
 # unless it cannot see the checkout.
-GIT_CEILING_DIRECTORIES=$REPO/src git apply "$REPO/patches/mupen64plus_next_libretro-$VERSION-haiku.patch"
+GIT_CEILING_DIRECTORIES=$REPO/src git apply "$REPO/packages/$NAME/haiku.patch"
 
 # LLE, Angrylion and ParaLLEl's RSP are what draws without a graphics chip.
 case $ARCH in

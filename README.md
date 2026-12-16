@@ -26,8 +26,8 @@ pkgman install games
 Games needs nothing else: PC games lists what Sente's repository has, each
 installed from its page, its settings (Alt+comma) every emulator, each with
 Install and its consoles' controllers, and a game whose emulator is missing
-has Install where Play would be. Each release has Games and the emulators for
-both systems, to install without the repository:
+has Install where Play would be. Each emulator is a release of its own here,
+apart from Games', so both are to be had without the repository:
 `pkgman install ./games-*.hpkg`, and the emulators wanted beside it. Games then
 adds Sente's repository the first time it runs, for the rest; Repositories…, in
 its Games menu, turns it off and on.

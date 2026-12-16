@@ -9,7 +9,7 @@ HOMEPAGE="https://github.com/libretro/Genesis-Plus-GX"
 . "$(dirname "$0")/../lib.sh"
 
 # Upstream's libretro build, as HaikuPorts' recipe has it: no patches.
-make -f Makefile.libretro -j"$JOBS" > "$WORK/build.log" 2>&1
+make -f Makefile.libretro HAVE_CDROM=0 -j"$JOBS" > "$WORK/build.log" 2>&1
 mkdir -p "$STAGE$PREFIX/add-ons/libretro"
 cp genesis_plus_gx_libretro.so "$STAGE$PREFIX/add-ons/libretro/"
 add_license LICENSE.txt
