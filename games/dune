@@ -1,3 +1,3 @@
 (library
  (name games)
- (libraries guitype ptime unix))
+ (libraries guitype guitype.haiku guitype-web ptime unix))

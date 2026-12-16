@@ -58,17 +58,17 @@ static const SystemButton kMegaDrive[] = {
 // Its buttons 1 and 2 are the Mega Drive's B and C: the same keys and
 // buttons. Start is the console's Pause, which is not on the pad.
 static const SystemButton kMasterSystem[] = {
-	DIRECTIONS(287, 232, 62, 30),
+	DIRECTIONS(230, 217, 62, 42),
 	{ "Pause", RETRO_DEVICE_ID_JOYPAD_START, kKeyReturn, kOptions, 0, 0, 0 },
-	{ "1", RETRO_DEVICE_ID_JOYPAD_B, kKeyS, kCross, 604, 322, 42 },
-	{ "2", RETRO_DEVICE_ID_JOYPAD_A, kKeyD, kCircle, 742, 330, 42 },
+	{ "1", RETRO_DEVICE_ID_JOYPAD_B, kKeyS, kCross, 666, 305, 60 },
+	{ "2", RETRO_DEVICE_ID_JOYPAD_A, kKeyD, kCircle, 860, 305, 60 },
 };
 
 static const SystemButton kGameGear[] = {
-	DIRECTIONS(193, 235, 36, 24),
-	{ "Start", RETRO_DEVICE_ID_JOYPAD_START, kKeyReturn, kOptions, 822, 232, 24 },
-	{ "1", RETRO_DEVICE_ID_JOYPAD_B, kKeyS, kCross, 803, 350, 30 },
-	{ "2", RETRO_DEVICE_ID_JOYPAD_A, kKeyD, kCircle, 877, 310, 30 },
+	DIRECTIONS(140, 215, 38, 28),
+	{ "Start", RETRO_DEVICE_ID_JOYPAD_START, kKeyReturn, kOptions, 850, 190, 25 },
+	{ "1", RETRO_DEVICE_ID_JOYPAD_B, kKeyS, kCross, 812, 352, 35 },
+	{ "2", RETRO_DEVICE_ID_JOYPAD_A, kKeyD, kCircle, 904, 292, 35 },
 };
 
 // The keys and buttons of the Master System's 1 and 2, which lie as these.
@@ -84,24 +84,24 @@ static const SystemButton kNES[] = {
 // button of libretro's of its own. The stick's are the arrows, and the
 // C buttons the controller's right stick.
 static const SystemButton kNintendo64[] = {
-	{ "Stick up", kStickUp, kKeyUp, { Control::kPadAxisMinus, 1 }, 505, 283, 14 },
-	{ "Stick down", kStickDown, kKeyDown, { Control::kPadAxisPlus, 1 }, 505, 327, 14 },
-	{ "Stick left", kStickLeft, kKeyLeft, { Control::kPadAxisMinus, 0 }, 483, 305, 14 },
-	{ "Stick right", kStickRight, kKeyRight, { Control::kPadAxisPlus, 0 }, 527, 305, 14 },
-	{ "Up", RETRO_DEVICE_ID_JOYPAD_UP, kKeyT, kHatUp, 352, 176, 13 },
-	{ "Down", RETRO_DEVICE_ID_JOYPAD_DOWN, kKeyG, kHatDown, 352, 222, 13 },
-	{ "Left", RETRO_DEVICE_ID_JOYPAD_LEFT, kKeyF, kHatLeft, 329, 199, 13 },
-	{ "Right", RETRO_DEVICE_ID_JOYPAD_RIGHT, kKeyH, kHatRight, 375, 199, 13 },
-	{ "Start", RETRO_DEVICE_ID_JOYPAD_START, kKeyReturn, kOptions, 502, 212, 17 },
-	{ "A", RETRO_DEVICE_ID_JOYPAD_B, kKeyS, kCross, 628, 244, 19 },
-	{ "B", RETRO_DEVICE_ID_JOYPAD_Y, kKeyA, kSquare, 594, 209, 19 },
-	{ "Z", RETRO_DEVICE_ID_JOYPAD_L2, kKeyD, kL2, 500, 399, 18 },
-	{ "L", RETRO_DEVICE_ID_JOYPAD_SELECT, kKeyQ, kL1, 349, 101, 16 },
-	{ "R", RETRO_DEVICE_ID_JOYPAD_R2, kKeyW, kR1, 652, 101, 16 },
-	{ "C up", RETRO_DEVICE_ID_JOYPAD_X, kKeyI, { Control::kPadAxisMinus, 3 }, 663, 154, 14 },
-	{ "C down", RETRO_DEVICE_ID_JOYPAD_A, kKeyK, { Control::kPadAxisPlus, 3 }, 664, 209, 14 },
-	{ "C left", RETRO_DEVICE_ID_JOYPAD_L, kKeyJ, { Control::kPadAxisMinus, 2 }, 636, 182, 14 },
-	{ "C right", RETRO_DEVICE_ID_JOYPAD_R, kKeyL, { Control::kPadAxisPlus, 2 }, 693, 182, 14 },
+	{ "Stick up", kStickUp, kKeyUp, { Control::kPadAxisMinus, 1 }, 500, 483, 18 },
+	{ "Stick down", kStickDown, kKeyDown, { Control::kPadAxisPlus, 1 }, 500, 543, 18 },
+	{ "Stick left", kStickLeft, kKeyLeft, { Control::kPadAxisMinus, 0 }, 470, 513, 18 },
+	{ "Stick right", kStickRight, kKeyRight, { Control::kPadAxisPlus, 0 }, 530, 513, 18 },
+	{ "Up", RETRO_DEVICE_ID_JOYPAD_UP, kKeyT, kHatUp, 193, 233, 32 },
+	{ "Down", RETRO_DEVICE_ID_JOYPAD_DOWN, kKeyG, kHatDown, 193, 353, 32 },
+	{ "Left", RETRO_DEVICE_ID_JOYPAD_LEFT, kKeyF, kHatLeft, 133, 293, 32 },
+	{ "Right", RETRO_DEVICE_ID_JOYPAD_RIGHT, kKeyH, kHatRight, 253, 293, 32 },
+	{ "Start", RETRO_DEVICE_ID_JOYPAD_START, kKeyReturn, kOptions, 500, 318, 40 },
+	{ "A", RETRO_DEVICE_ID_JOYPAD_B, kKeyS, kCross, 765, 389, 43 },
+	{ "B", RETRO_DEVICE_ID_JOYPAD_Y, kKeyA, kSquare, 691, 311, 42 },
+	{ "Z", RETRO_DEVICE_ID_JOYPAD_L2, kKeyD, kL2, 500, 690, 50 },
+	{ "L", RETRO_DEVICE_ID_JOYPAD_SELECT, kKeyQ, kL1, 190, 85, 50 },
+	{ "R", RETRO_DEVICE_ID_JOYPAD_R2, kKeyW, kR1, 810, 85, 50 },
+	{ "C up", RETRO_DEVICE_ID_JOYPAD_X, kKeyI, { Control::kPadAxisMinus, 3 }, 840, 200, 33 },
+	{ "C down", RETRO_DEVICE_ID_JOYPAD_A, kKeyK, { Control::kPadAxisPlus, 3 }, 840, 312, 33 },
+	{ "C left", RETRO_DEVICE_ID_JOYPAD_L, kKeyJ, { Control::kPadAxisMinus, 2 }, 782, 256, 33 },
+	{ "C right", RETRO_DEVICE_ID_JOYPAD_R, kKeyL, { Control::kPadAxisPlus, 2 }, 898, 256, 33 },
 };
 
 static const SystemOption kMupenOptions[] = {
@@ -122,12 +122,12 @@ static const char* kGenesisPlusGX = "genesis_plus_gx_libretro.so";
 static const System kSystems[] = {
 	{ "md", "Mega Drive", kGenesisPlusGX, 500, kMegaDrive,
 		B_COUNT_OF(kMegaDrive) },
-	{ "sms", "Master System", kGenesisPlusGX, 0, kMasterSystem,
+	{ "sms", "Master System", kGenesisPlusGX, 500, kMasterSystem,
 		B_COUNT_OF(kMasterSystem) },
 	{ "gg", "Game Gear", kGenesisPlusGX, 0, kGameGear,
 		B_COUNT_OF(kGameGear) },
 	{ "nes", "NES", kFCEUmm, 500, kNES, B_COUNT_OF(kNES) },
-	{ "n64", "Nintendo 64", kMupen64Plus, 0, kNintendo64,
+	{ "n64", "Nintendo 64", kMupen64Plus, 500, kNintendo64,
 		B_COUNT_OF(kNintendo64), kMupenOptions, B_COUNT_OF(kMupenOptions),
 		kMupenChiplessOptions, B_COUNT_OF(kMupenChiplessOptions) },
 };

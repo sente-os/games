@@ -1,4 +1,4 @@
-module Haiku = Guitype.Haiku
+module Haiku = Guitype_haiku
 
 let base = "application/x-vnd.sente-games-player"
 

@@ -3,15 +3,18 @@
 #include <Application.h>
 #include <Box.h>
 #include <Button.h>
-#include <CardLayout.h>
+#include <GroupView.h>
 #include <LayoutBuilder.h>
 #include <MenuField.h>
 #include <MenuItem.h>
 #include <PopUpMenu.h>
 #include <SeparatorView.h>
+#include <String.h>
 #include <StringView.h>
 
 #include <string.h>
+
+#include <algorithm>
 
 #include "ControllerView.h"
 #include "Systems.h"
@@ -42,7 +45,8 @@ MenuField(const char* label, const char* const* items, int count,
 ControlsWindow::ControlsWindow(Input& input, bool alone)
 	:
 	BWindow(BRect(100, 100, 500, 500), "Controls", B_TITLED_WINDOW,
-		B_NOT_ZOOMABLE | B_AUTO_UPDATE_SIZE_LIMITS | B_ASYNCHRONOUS_CONTROLS),
+		B_NOT_RESIZABLE | B_NOT_ZOOMABLE | B_AUTO_UPDATE_SIZE_LIMITS
+			| B_ASYNCHRONOUS_CONTROLS),
 	fInput(input),
 	fAlone(alone),
 	fPage(SystemCount())
@@ -62,16 +66,18 @@ ControlsWindow::ControlsWindow(Input& input, bool alone)
 	fPadName = new BStringView("pad", "");
 	fController = new ControllerView();
 
-	// A list for each console: its buttons, each with its field.
-	BView* pages = new BView("pages", 0);
-	fPages = new BCardLayout();
-	pages->SetLayout(fPages);
+	// A list for each console: its buttons, each with its field. Only the
+	// console's shown, so that the window is sized to its list alone.
+	BGroupView* pages = new BGroupView("pages", B_VERTICAL, 0);
 	for (int s = 0; s < SystemCount(); s++) {
 		const System& system = Systems()[s];
 		BLayoutBuilder::Grid<> grid(B_USE_SMALL_SPACING, B_USE_SMALL_SPACING);
 		grid.SetInsets(B_USE_DEFAULT_SPACING);
-		// Two columns: the pad's directions and Start, then its buttons.
-		int rows = (system.buttonCount + 1) / 2;
+		// Two columns, the pad's directions and Start, then its buttons; more
+		// for a pad of many, no column longer than six, so that the window
+		// fits a screen 540 tall.
+		int columns = std::max(2, (system.buttonCount + 5) / 6);
+		int rows = (system.buttonCount + columns - 1) / columns;
 		for (int i = 0; i < system.buttonCount; i++) {
 			const SystemButton& button = system.buttons[i];
 			BString label;
@@ -84,11 +90,11 @@ ControlsWindow::ControlsWindow(Input& input, bool alone)
 			field->SetExplicitMinSize(BSize(em * 8, B_SIZE_UNSET));
 			field->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
 			fPage[s].fields[button.retroID] = field;
-			int column = i < rows ? 0 : 2;
+			int column = i / rows * 2;
 			grid.Add(name, column, i % rows).Add(field, column + 1, i % rows);
 		}
-		grid.AddGlue(0, rows);
-		fPages->AddView(grid.View());
+		fPage[s].view = grid.View();
+		pages->AddChild(fPage[s].view);
 	}
 	BBox* buttons = new BBox("buttons");
 	buttons->SetLabel("Gameplay buttons");
@@ -120,13 +126,24 @@ ControlsWindow::ControlsWindow(Input& input, bool alone)
 }
 
 
+// Opened for a console, from Games' settings under its emulator or from a
+// game, it is that console's alone: no pop-up to go to another's.
 void
 ControlsWindow::ShowSystem(const char* id)
 {
 	for (int i = 0; id != nullptr && i < SystemCount(); i++) {
 		if (strcmp(Systems()[i].id, id) == 0) {
+			fInput.CancelCapture();
 			fSystemField->Menu()->ItemAt(i)->SetMarked(true);
 			SelectSystem(i);
+			if (!fSystemField->IsHidden(fSystemField))
+				fSystemField->Hide();
+			BString title;
+			title.SetToFormat("%s controls", Systems()[i].name);
+			SetTitle(title);
+			ResizeToPreferred();
+			if (IsHidden())
+				CenterOnScreen();
 		}
 	}
 }
@@ -143,6 +160,15 @@ ControlsWindow::QuitRequested()
 	}
 	Hide();
 	return false;  // the app quits it
+}
+
+
+// Grown for a console of many buttons, it is kept all on the screen.
+void
+ControlsWindow::FrameResized(float width, float height)
+{
+	BWindow::FrameResized(width, height);
+	MoveOnScreen(B_MOVE_IF_PARTIALLY_OFFSCREEN);
 }
 
 
@@ -186,10 +212,20 @@ ControlsWindow::MessageReceived(BMessage* message)
 void
 ControlsWindow::SelectSystem(int index)
 {
+	// Hidden of itself, not for the window's being hidden yet: Show() and
+	// Hide() count.
+	for (int s = 0; s < SystemCount(); s++) {
+		BView* view = fPage[s].view;
+		if (s == index && view->IsHidden(view))
+			view->Show();
+		else if (s != index && !view->IsHidden(view))
+			view->Hide();
+	}
 	fSystem = index;
-	fPages->SetVisibleItem(index);
 	fController->SetSystem(&Systems()[index]);
 	Refresh();
+	// As large as what it shows, which is the console's list of buttons.
+	ResizeToPreferred();
 }
 
 

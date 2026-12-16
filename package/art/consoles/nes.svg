@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+ <defs>
+  <linearGradient id="top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f2"/><stop offset="1" stop-color="#cfd0d0"/></linearGradient>
+  <linearGradient id="front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9e9e7"/><stop offset="1" stop-color="#bcbdbf"/></linearGradient>
+  <linearGradient id="base" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b8a88"/><stop offset="1" stop-color="#555452"/></linearGradient>
+  <linearGradient id="black" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c3d42"/><stop offset="1" stop-color="#1b1b1e"/></linearGradient>
+  <linearGradient id="key" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55565a"/><stop offset="1" stop-color="#2a2a2d"/></linearGradient>
+  <clipPath id="lid"><path d="M50 40h412c13 0 22 9 23 22l7 190h-472l7 -190c1 -13 10 -22 23 -22z"/></clipPath>
+ </defs>
+ <!-- the top, its ribs and black band -->
+ <g clip-path="url(#lid)">
+  <rect x="16" y="36" width="480" height="220" fill="url(#top)"/>
+  <rect x="356" y="36" width="92" height="220" fill="url(#black)"/>
+  <g fill="#c9cacb"><rect x="356" y="98" width="92" height="17"/><rect x="356" y="130" width="92" height="17"/><rect x="356" y="162" width="92" height="17"/><rect x="356" y="194" width="92" height="17"/></g>
+  <rect x="16" y="40" width="480" height="7" fill="#fff" fill-opacity="0.8"/>
+ </g>
+ <path d="M50 40h412c13 0 22 9 23 22l7 190h-472l7 -190c1 -13 10 -22 23 -22z" fill="none" stroke="#77787a" stroke-width="4"/>
+ <!-- the front, its flap -->
+ <path d="M20 252h472v120h-472z" fill="url(#front)" stroke="#77787a" stroke-width="4"/>
+ <rect x="22" y="254" width="468" height="8" fill="#fff" fill-opacity="0.85"/>
+ <rect x="356" y="254" width="92" height="116" fill="url(#black)"/>
+ <path d="M60 366v-84h296" fill="none" stroke="#8f9092" stroke-width="6"/>
+ <rect x="84" y="322" width="112" height="18" rx="9" fill="#d8141a"/>
+ <!-- the base: light, two buttons, ports -->
+ <path d="M20 372h472l-22 88c-3 10 -9 14 -19 14h-390c-10 0 -16 -4 -19 -14z" fill="url(#base)" stroke="#3b3a39" stroke-width="4"/>
+ <path d="M22 374h468l-2 8h-464z" fill="#000" fill-opacity="0.35"/>
+ <rect x="356" y="374" width="92" height="98" fill="#1a1a1c"/>
+ <circle cx="74" cy="422" r="10" fill="#f0201f" stroke="#5a0d0d" stroke-width="3"/>
+ <g fill="url(#key)" stroke="#262626" stroke-width="4"><rect x="102" y="402" width="92" height="42" rx="6"/><rect x="212" y="402" width="92" height="42" rx="6"/></g>
+ <g fill="#fff" fill-opacity="0.35"><rect x="106" y="405" width="84" height="4"/><rect x="216" y="405" width="84" height="4"/></g>
+ <g fill="#050505" stroke="#55565a" stroke-width="4"><path d="M370 400h24v32l-10 12h-14z"/><path d="M410 400h24v32l-10 12h-14z"/></g>
+</svg>

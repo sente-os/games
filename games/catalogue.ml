@@ -1,5 +1,3 @@
-module Download = Guitype.Download
-
 let lines text = List.map String.trim (String.split_on_char '\n' text)
 
 let base_url settings =
@@ -99,21 +97,23 @@ let read ~folder ~programs =
   in
   List.filter_map (game ~folder ~programs) index
 
-let available ~offered games =
+let available repository games =
   List.filter
     (fun (g : Game.t) ->
-      match g.kind with
-      | Native n -> List.mem n.package offered || Sys.file_exists n.program
-      | Console _ -> true)
+      match (g.kind, repository) with
+      | Console _, (Repository.Disabled | Enabled _) | Native _, Disabled ->
+          true
+      | Native n, Enabled _ ->
+          Repository.offers repository n.package || Sys.file_exists n.program)
     games
 
 let make_folder path =
   match Sys.mkdir path 0o755 with () -> () | exception Sys_error _ -> ()
 
-let fetch ~url ~cache =
+let fetch web ~url ~cache =
   let url = url ^ "/games" in
   let fetch_file name into =
-    match Download.file ~url:(url ^ "/" ^ name) into with
+    match Guitype_web.download web ~url:(url ^ "/" ^ name) into with
     | Ok (Fetched | Not_found) -> Ok ()
     | Error _ as e -> e
   in

@@ -1,0 +1,230 @@
+diff --color -ruN a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-12-09 02:40:09
++++ b/CMakeLists.txt	2026-12-09 02:40:09
+@@ -676,6 +676,12 @@
+ 		add_definitions(-DM_LIB_DIR="${CMAKE_INSTALL_PREFIX}/${LIB_DIR}")
+ 
+ 		set(CMAKE_INSTALL_RPATH "${CMAKE_INSTALL_PREFIX}/${LIB_DIR}")
++		if(CMAKE_SYSTEM_NAME STREQUAL "Haiku")
++			# Its libraries beside each program and library, wherever the
++			# package installs it: lib/ under the client, lib/ itself, and
++			# lib/ above lib/AI/.
++			set(CMAKE_INSTALL_RPATH "$ORIGIN/lib:$ORIGIN:$ORIGIN/..")
++		endif()
+ 	endif()
+ endif()
+ 
+diff --color -ruN a/client/renderSDL/ScreenHandler.cpp b/client/renderSDL/ScreenHandler.cpp
+--- a/client/renderSDL/ScreenHandler.cpp	2026-12-09 02:25:55
++++ b/client/renderSDL/ScreenHandler.cpp	2026-12-09 02:25:55
+@@ -340,6 +340,11 @@
+ 	}
+ 	mainRenderer = SDL_CreateRenderer(mainWindow, getPreferredRenderingDriver(), rendererFlags);
+ 
++	// SDL's software renderer, the only one without OpenGL, as on air/OS,
++	// cannot wait for vsync, and SDL then finds no driver: without it.
++	if(mainRenderer == nullptr && (rendererFlags & SDL_RENDERER_PRESENTVSYNC))
++		mainRenderer = SDL_CreateRenderer(mainWindow, getPreferredRenderingDriver(), rendererFlags & ~SDL_RENDERER_PRESENTVSYNC);
++
+ 	if(mainRenderer == nullptr)
+ 	{
+ 		const char * error = SDL_GetError();
+diff --color -ruN a/clientapp/EntryPoint.cpp b/clientapp/EntryPoint.cpp
+--- a/clientapp/EntryPoint.cpp	2026-12-09 02:25:55
++++ b/clientapp/EntryPoint.cpp	2026-12-09 10:21:21
+@@ -161,11 +161,28 @@
+ 		("serverport", po::value<si64>(), "override port specified in config file")
+ 		("savefrequency", po::value<si64>(), "limit auto save creation to each N days");
+ 
++#ifdef VCMI_HAIKU
++	// Games starts it with the folder of Heroes III's files.
++	opts.add_options()("game-folder", po::value<std::string>(), "the folder of Heroes III's files");
++	// And whether it plays in a window or full screen, as Games is set.
++	opts.add_options()
++		("windowed", "play in a window")
++		("fullscreen", "play in full screen");
++	po::positional_options_description positional;
++	positional.add("game-folder", 1);
++#endif
+ 	if(argc > 1)
+ 	{
+ 		try
+ 		{
++#ifdef VCMI_HAIKU
++			po::store(po::command_line_parser(argc, argv).options(opts).positional(positional)
++				.style(po_style::unix_style|po_style::case_insensitive).run(), vm);
++			if(vm.count("game-folder"))
++				setenv("VCMI_HAIKU_DATA", vm["game-folder"].as<std::string>().c_str(), 1);
++#else
+ 			po::store(po::parse_command_line(argc, argv, opts, po_style::unix_style|po_style::case_insensitive), vm);
++#endif
+ 		}
+ 		catch(boost::program_options::error &e)
+ 		{
+@@ -251,6 +268,14 @@
+ 			s->Integer() = defaultValue;
+ 	};
+ 
++#ifdef VCMI_HAIKU
++	if(vm.count("windowed") || vm.count("fullscreen"))
++	{
++		Settings video = settings.write["video"];
++		video["fullscreen"].Bool() = vm.count("fullscreen") > 0;
++		video["realFullscreen"].Bool() = false;
++	}
++#endif
+ 	setSettingBool("session/onlyai", "onlyAI");
+ 	setSettingBool("session/disableVideo", "disable-video");
+ 	if(vm.count("headless"))
+diff --color -ruN a/config/schemas/settings.json b/config/schemas/settings.json
+--- a/config/schemas/settings.json	2026-12-09 02:25:55
++++ b/config/schemas/settings.json	2026-12-09 02:25:55
+@@ -239,8 +239,8 @@
+ 					"additionalProperties" : false,
+ 					"required" : [ "width", "height", "scaling" ],
+ 					"properties" : {
+-						"width"  :  { "type" : "number", "default" : 1280 },
+-						"height" :  { "type" : "number", "default" :  720 },
++						"width"  :  { "type" : "number", "default" :  800 },
++						"height" :  { "type" : "number", "default" :  600 },
+ 						"scaling" : { "type" : "number", "default" :    0 }
+ 					}
+ 				},
+@@ -250,7 +250,7 @@
+ 				},
+ 				"fullscreen" : {
+ 					"type" : "boolean",
+-					"default" : true
++					"default" : false
+ 				},
+ 				"realFullscreen" : {
+ 					"type" : "boolean",
+@@ -272,7 +272,7 @@
+ 				"driver" : {
+ 					"type" : "string",
+ 					"defaultWindows" : "",
+-					"default" : "opengl",
++					"default" : "",
+ 					"description" : "preferred graphics backend driver name for SDL2"
+ 				},
+ 				"displayIndex" : {
+diff --color -ruN a/lib/VCMIDirs.cpp b/lib/VCMIDirs.cpp
+--- a/lib/VCMIDirs.cpp	2026-12-09 02:25:55
++++ b/lib/VCMIDirs.cpp	2026-12-09 02:40:16
+@@ -12,6 +12,11 @@
+ #include "VCMIDirs.h"
+ #include "json/JsonNode.h"
+ 
++#ifdef VCMI_HAIKU
++#include <FindDirectory.h>
++#include <image.h>
++#endif
++
+ #ifdef VCMI_IOS
+ #include "iOS_utils.h"
+ #elif defined(VCMI_ANDROID)
+@@ -538,8 +543,36 @@
+ 	std::string libraryName(const std::string& basename) const override;
+ };
+ 
++#ifdef VCMI_HAIKU
++// Haiku's own folders: the user's data in the folder of Heroes III's files
++// the program was given (VCMI_HAIKU_DATA, from its argument), where its saves
++// go beside them; settings and cache where Haiku keeps them.
++static bfs::path haikuDirectory(directory_which which, const char * name)
++{
++	char path[B_PATH_NAME_LENGTH];
++	if(find_directory(which, -1, true, path, sizeof(path)) != B_OK)
++		return ".";
++	return bfs::path(path) / name;
++}
++
++// Its own files are in the folder of its program, wherever its package
++// installs it: the program there, its libraries in lib/, its data in data/.
++static bfs::path haikuProgramFolder()
++{
++	char path[B_PATH_NAME_LENGTH];
++	if(find_path(B_APP_IMAGE_SYMBOL, B_FIND_PATH_IMAGE_PATH, NULL, path, sizeof(path)) != B_OK)
++		return ".";
++	return bfs::path(path).parent_path();
++}
++#endif
++
+ bfs::path VCMIDirsXDG::userDataPath() const
+ {
++#ifdef VCMI_HAIKU
++	if(const char * data = getenv("VCMI_HAIKU_DATA"))
++		return bfs::path(data);
++	return haikuDirectory(B_USER_NONPACKAGED_DATA_DIRECTORY, "VCMI");
++#endif
+ 	// $XDG_DATA_HOME, default: $HOME/.local/share
+ 	const char* homeDir;
+ 	if((homeDir = getenv("XDG_DATA_HOME")))
+@@ -551,6 +584,9 @@
+ }
+ bfs::path VCMIDirsXDG::userCachePath() const
+ {
++#ifdef VCMI_HAIKU
++	return haikuDirectory(B_USER_CACHE_DIRECTORY, "VCMI");
++#endif
+ 	// $XDG_CACHE_HOME, default: $HOME/.cache
+ 	const char * tempResult;
+ 	if ((tempResult = getenv("XDG_CACHE_HOME")))
+@@ -562,6 +598,9 @@
+ }
+ bfs::path VCMIDirsXDG::userConfigPath() const
+ {
++#ifdef VCMI_HAIKU
++	return haikuDirectory(B_USER_SETTINGS_DIRECTORY, "VCMI");
++#endif
+ 	// $XDG_CONFIG_HOME, default: $HOME/.config
+ 	const char * tempResult = getenv("XDG_CONFIG_HOME");
+ 	if (tempResult)
+@@ -590,6 +629,10 @@
+ 	}
+ 	else
+ 	{
++#ifdef VCMI_HAIKU
++		ret.emplace_back(haikuProgramFolder() / "data");
++		return ret;  // its own data alone; the game's are the user's data
++#endif
+ 		ret.emplace_back(M_DATA_DIR);
+ 		const char * tempResult;
+ 		if((tempResult = getenv("XDG_DATA_DIRS")) != nullptr)
+@@ -617,16 +660,20 @@
+ {
+ 	if(developmentMode())
+ 		return ".";
+-	else
+-		return M_LIB_DIR;
++#ifdef VCMI_HAIKU
++	return haikuProgramFolder() / "lib";
++#endif
++	return M_LIB_DIR;
+ }
+ 
+ bfs::path VCMIDirsXDG::binaryPath() const
+ {
+ 	if(developmentMode())
+ 		return ".";
+-	else
+-		return M_BIN_DIR;
++#ifdef VCMI_HAIKU
++	return haikuProgramFolder();
++#endif
++	return M_BIN_DIR;
+ }
+ 
+ std::string VCMIDirsXDG::libraryName(const std::string& basename) const { return "lib" + basename + ".so"; }
+diff --color -ruN a/server/CMakeLists.txt b/server/CMakeLists.txt
+--- a/server/CMakeLists.txt	2026-12-09 02:25:55
++++ b/server/CMakeLists.txt	2026-12-09 02:25:55
+@@ -60,7 +60,7 @@
+ add_library(vcmiservercommon STATIC ${vcmiservercommon_SRCS} ${vcmiservercommon_HEADERS})
+ set(vcmiservercommon_LIBS vcmi)
+ 
+-if(CMAKE_SYSTEM_NAME MATCHES FreeBSD OR HAIKU)
++if(CMAKE_SYSTEM_NAME MATCHES FreeBSD)
+ 	set(vcmiservercommon_LIBS execinfo ${vcmiservercommon_LIBS})
+ endif()
+ 

@@ -1,0 +1,36 @@
+module R = Guitype.Reactive
+module Column = Guitype.Column
+module Frame = Guitype.Frame
+module Label = Guitype.Label
+module Progress = Guitype.Progress
+module Row = Guitype.Row
+module Separator = Guitype.Separator
+module Show = Guitype.Show
+
+type going_on = { doing : string; part : float option }
+
+(* As wide as Haiku makes it, which grows with the plain font. *)
+let scroll_bar = 1.2
+
+let make ~going_on () =
+  let doing () = Option.fold ~none:"" ~some:(fun g -> g.doing) (R.get going_on)
+  and part () = Option.bind (R.get going_on) (fun g -> g.part) in
+  (* Within a page's margins, and short of its scroll bar. *)
+  let line () =
+    <Frame height=(Exactly 2.4) valign=Middle>
+      <Row spacing=No_spacing margin_right=(Ems scroll_bar)>
+        <Row margin_left=Window_spacing margin_right=Window_spacing>
+          <Label truncate=true>(doing ())</Label>
+          <Show when_=(Option.is_some (part ()))>
+            (fun () ->
+              <Frame width=(Exactly 18.)>
+                <Progress value=(Option.value (part ()) ~default:0.) />
+              </Frame>)
+          </Show>
+        </Row>
+      </Row>
+    </Frame>
+  in
+  <Show when_=(Option.is_some (R.get going_on))>
+    (fun () -> <Column spacing=No_spacing><Separator /> (line ())</Column>)
+  </Show>

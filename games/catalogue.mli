@@ -20,13 +20,18 @@ val read : folder:string -> programs:string -> Game.t list
     paths of their programs under [programs]; one whose details name no program
     or signature is left out. *)
 
-val available : offered:string list -> Game.t list -> Game.t list
-(** [available ~offered games] is [games] but the native ones that are neither
-    installed nor among [offered], the packages the repository has: its
-    catalogue may tell of a game it has no package of. *)
+val available : Repository.t -> Game.t list -> Game.t list
+(** [available repository games] is [games] but the native ones that are neither
+    installed nor offered by [repository], when it is enabled: its catalogue may
+    tell of a game it has no package of for this computer. While it is disabled,
+    every game of its catalogue stays, to be installed once it is enabled again.
+*)
 
 val fetch :
-  url:string -> cache:string -> (unit, [> Guitype.Download.error ]) result
-(** [fetch ~url ~cache] copies the catalogue of the repository at [url] into
+  Guitype_web.t ->
+  url:string ->
+  cache:string ->
+  (unit, [> Guitype_web.error ]) result
+(** [fetch web ~url ~cache] copies the catalogue of the repository at [url] into
     [cache]: its index and the games' details each time, as they change, and
     their pictures once, as they do not. *)

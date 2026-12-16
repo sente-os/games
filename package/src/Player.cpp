@@ -13,6 +13,7 @@
 #include "GameWindow.h"
 #include "Input.h"
 #include "Library.h"
+#include "Log.h"
 #include "Messages.h"
 
 // The Controls window, in whichever process asks for it.
@@ -126,6 +127,7 @@ private:
 int
 main(int argc, char** argv)
 {
+	StartLog();
 	bool fullScreen = argc == 4 && strcmp(argv[3], "--full-screen") == 0;
 	if ((argc == 3 || fullScreen) && strcmp(argv[1], "--controls") != 0) {
 		PlayerApp app(argv[1], argv[2], fullScreen);
@@ -134,6 +136,8 @@ main(int argc, char** argv)
 		ControlsApp app(argc == 3 ? argv[2] : nullptr);
 		app.Run();
 	} else {
+		Log(LOG_ERR, "started with %d arguments, neither a game nor --controls",
+			argc - 1);
 		fprintf(stderr, "Usage: Player <system> <path> [--full-screen]\n"
 			"       Player --controls [<system>]\n");
 		return 1;

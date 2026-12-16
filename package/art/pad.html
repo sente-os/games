@@ -2,7 +2,8 @@
 <!-- A controller's picture for the Controls window, from an SVG of it from
      above: pad.html?svg=<file>&width=<its width>&height=<its height>. It
      lies on the table with a shadow under it, its cable going up out of the
-     picture, where ControllerView carries it on to the view's top. -->
+     picture, where ControllerView carries it on to the view's top; with
+     &cable=none, as a handheld's, it has none. -->
 <html>
 <body style="margin: 0; background: transparent">
 <div style="position: relative">
@@ -18,6 +19,8 @@
 	pad.src = query.get("svg");
 	pad.width = query.get("width");
 	pad.height = query.get("height");
+	if (query.get("cable") == "none")
+		cable.style.display = "none";
 </script>
 </body>
 </html>

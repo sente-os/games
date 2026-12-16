@@ -4,6 +4,7 @@ type t = {
   extensions : string list;
   database : string;
   thumbnails : string;
+  emulator : Emulator.t;
 }
 
 let all =
@@ -14,6 +15,7 @@ let all =
       extensions = [ "md"; "gen"; "bin" ];
       database = "MD";
       thumbnails = "Sega_-_Mega_Drive_-_Genesis";
+      emulator = Emulator.genesis_plus_gx;
     };
     {
       id = "sms";
@@ -21,6 +23,7 @@ let all =
       extensions = [ "sms" ];
       database = "SMS";
       thumbnails = "Sega_-_Master_System_-_Mark_III";
+      emulator = Emulator.genesis_plus_gx;
     };
     {
       id = "gg";
@@ -28,6 +31,7 @@ let all =
       extensions = [ "gg" ];
       database = "GG";
       thumbnails = "Sega_-_Game_Gear";
+      emulator = Emulator.genesis_plus_gx;
     };
     {
       id = "nes";
@@ -35,6 +39,7 @@ let all =
       extensions = [ "nes" ];
       database = "NES";
       thumbnails = "Nintendo_-_Nintendo_Entertainment_System";
+      emulator = Emulator.fceumm;
     };
     {
       id = "n64";
@@ -42,6 +47,7 @@ let all =
       extensions = [ "z64"; "n64"; "v64" ];
       database = "N64";
       thumbnails = "Nintendo_-_Nintendo_64";
+      emulator = Emulator.mupen64plus_next;
     };
   ]
 
@@ -56,3 +62,11 @@ let of_file path =
         String.lowercase_ascii (String.sub dotted 1 (String.length dotted - 1))
       in
       List.find_opt (fun c -> List.mem extension c.extensions) all
+
+let of_emulator e = List.filter (fun c -> Emulator.equal c.emulator e) all
+
+let names consoles =
+  match List.rev_map (fun c -> c.name) consoles with
+  | [] -> ""
+  | last :: [] -> last
+  | last :: others -> String.concat ", " (List.rev others) ^ " and " ^ last

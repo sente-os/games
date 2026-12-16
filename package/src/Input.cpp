@@ -16,6 +16,7 @@
 
 #include <algorithm>
 
+#include "Log.h"
 #include "Systems.h"
 #include "libretro.h"
 
@@ -402,6 +403,26 @@ Input::Defaults(const System* system)
 }
 
 
+// A pad's maker, 0 where the system does not tell it: air/OS's BJoystick
+// does, Haiku's has no such function.
+template<typename Joystick>
+static auto
+VendorOf(Joystick* pad, int) -> decltype(pad->GetDeviceIDs(nullptr, nullptr), uint16())
+{
+	uint16 vendor = 0, product = 0;
+	pad->GetDeviceIDs(&vendor, &product);
+	return vendor;
+}
+
+
+template<typename Joystick>
+static uint16
+VendorOf(Joystick*, long)
+{
+	return 0;
+}
+
+
 BString
 Input::Name(int player, const Control& control)
 {
@@ -413,9 +434,7 @@ Input::Name(int player, const Control& control)
 			return KeyName(control.code);
 		case Control::kPadButton:
 		{
-			uint16 vendor = 0, product = 0;
-			if (pad != nullptr)
-				pad->GetDeviceIDs(&vendor, &product);
+			uint16 vendor = pad != nullptr ? VendorOf(pad, 0) : 0;
 			// The defaults are a PlayStation 4 controller's: its names until
 			// another pad is plugged in.
 			if ((pad == nullptr || vendor == kSonyVendor)
@@ -541,7 +560,7 @@ Input::OpenPads()
 		}
 		BString name;
 		pad->GetControllerName(&name);
-		fprintf(stderr, "Player %d's game pad: %s (%s)\n", player + 1,
+		Log(LOG_INFO, "player %d's game pad: %s (%s)", player + 1,
 			name.String(), device);
 		fPad[player] = pad;
 		fPadDevice[player] = device;

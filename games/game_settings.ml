@@ -1,4 +1,4 @@
-module Message = Guitype.Haiku.Message
+module Message = Guitype_haiku.Message
 
 type display = Window | Full_screen
 

@@ -1,5 +1,5 @@
 module G = Games
-module Message = Guitype.Haiku.Message
+module Message = Guitype_haiku.Message
 
 let strings = Alcotest.(list string)
 let opt_string = Alcotest.(option string)
@@ -32,17 +32,10 @@ let consoles () =
 
 let lines path = In_channel.with_open_bin path In_channel.input_lines
 
-(* The player loads a core by name as a game starts, so nothing else would miss
-   one until then. *)
+(* The player loads a core by name as a game starts, and Games installs it by
+   its package, so nothing else would miss one until then: each it loads is a
+   console's, and each console's is a package Games releases. *)
 let emulators () =
-  let required =
-    List.concat_map
-      (fun line ->
-        match String.split_on_char ' ' line with
-        | "create_package" :: names -> names
-        | _ -> [])
-      (lines "../package/build.sh")
-  in
   let suffix = ".so" in
   let cores =
     List.concat_map (String.split_on_char '"')
@@ -50,9 +43,18 @@ let emulators () =
     |> List.filter (String.ends_with ~suffix)
     |> List.map Filename.remove_extension
   in
-  Alcotest.(check bool) "some are named" true (not (List.is_empty cores));
-  Alcotest.check strings "none the package leaves out" []
-    (List.filter (fun core -> not (List.mem core required)) cores)
+  let consoles =
+    List.sort_uniq String.compare
+      (List.map (fun (c : G.Console.t) -> c.emulator.package) G.Console.all)
+  in
+  Alcotest.check strings "the player's, the consoles'" consoles
+    (List.sort_uniq String.compare cores);
+  List.iter
+    (fun core ->
+      Alcotest.(check bool)
+        (core ^ " is released") true
+        (Sys.file_exists ("../package/ports/" ^ core ^ "/build.sh")))
+    consoles
 
 let game ?(date = "") ?(title = "") name : G.Game.t =
   {
@@ -278,15 +280,63 @@ let available () =
         (Printf.sprintf "program\tgames/%s\nsignature\tx\n" package))
     [ "julius"; "vcmi"; "half_life" ];
   let games = G.Catalogue.read ~folder:dir ~programs:dir in
-  let check what expected offered =
+  let check what expected repository =
     Alcotest.check strings what expected
-      (List.map G.Game.title (G.Catalogue.available ~offered games))
+      (List.map G.Game.title (G.Catalogue.available repository games))
   in
-  check "what is installed stays, offered or not" [ "julius" ] [];
-  check "what is offered shows" [ "julius"; "vcmi" ] [ "vcmi"; "dune" ];
+  check "what is installed stays, offered or not" [ "julius" ] (Enabled []);
+  check "what is offered shows" [ "julius"; "vcmi" ]
+    (Enabled [ "vcmi"; "dune" ]);
   check "both"
     [ "julius"; "vcmi"; "half_life" ]
+    (Enabled [ "julius"; "vcmi"; "half_life" ]);
+  check "all of the catalogue while the repository is disabled"
     [ "julius"; "vcmi"; "half_life" ]
+    Disabled
+
+let console_names () =
+  let names ids = G.Console.names (List.map console ids) in
+  Alcotest.check Alcotest.string "none" "" (names []);
+  Alcotest.check Alcotest.string "one" "NES" (names [ "nes" ]);
+  Alcotest.check Alcotest.string "two" "NES and Nintendo 64"
+    (names [ "nes"; "n64" ]);
+  Alcotest.check Alcotest.string "three, as a sentence lists them"
+    "Mega Drive, Master System and Game Gear"
+    (names [ "md"; "sms"; "gg" ])
+
+let repository () =
+  let offers what expected repository package =
+    Alcotest.(check bool) what expected (G.Repository.offers repository package)
+  in
+  offers "what it has" true (Enabled [ "julius"; "vcmi" ]) "vcmi";
+  offers "not what it lacks" false (Enabled [ "julius" ]) "vcmi";
+  offers "nothing before its cache is fetched" false (Enabled []) "julius";
+  offers "nothing while disabled" false Disabled "julius"
+
+(* Each emulator plays some console's games, and each console's emulator is
+   one Games knows, so the sidebar and the emulators' pages agree. Its first
+   console's large picture is the one its page in the settings shows. *)
+let emulators_consoles () =
+  List.iter
+    (fun (e : G.Emulator.t) ->
+      Alcotest.(check bool)
+        (e.name ^ " plays a console's games")
+        true
+        (not (List.is_empty (G.Console.of_emulator e)));
+      List.iteri
+        (fun i (c : G.Console.t) ->
+          if i = 0 then
+            Alcotest.(check bool)
+              (c.name ^ " has a large picture")
+              true
+              (Sys.file_exists
+                 ("../package/src/data/consoles/" ^ c.id ^ "-large.png")))
+        (G.Console.of_emulator e))
+    G.Emulator.all;
+  Alcotest.check strings "Genesis Plus GX's" [ "md"; "sms"; "gg" ]
+    (List.map
+       (fun (c : G.Console.t) -> c.id)
+       (G.Console.of_emulator G.Emulator.genesis_plus_gx))
 
 let thumbnails () =
   Alcotest.check Alcotest.string "libretro's URL"
@@ -360,19 +410,19 @@ let from_cartridge () =
   let sonic = { (game "Sonic (USA)") with path = rom } in
   let library = in_home "settings/Cartridge/Library" in
   (match
-     Guitype.Haiku.Message.write library
+     Guitype_haiku.Message.write library
        (G.Library.to_message [ sonic ]
        @ [ ("frame", Rect (10., 20., 810., 620.)) ])
    with
   | Ok () -> ()
-  | Error e -> Alcotest.failf "no library: %s" (Guitype.Haiku.error_to_string e));
+  | Error e -> Alcotest.failf "no library: %s" (Guitype_haiku.error_to_string e));
   let move () =
     match
       G.Cartridge.move folders ~game_type:"application/x-vnd.sente-game"
     with
     | Ok () -> ()
     | Error e ->
-        Alcotest.failf "not moved: %s" (Guitype.Haiku.error_to_string e)
+        Alcotest.failf "not moved: %s" (Guitype_haiku.error_to_string e)
   in
   move ();
   let exists p = Sys.file_exists (in_home p) in
@@ -385,12 +435,12 @@ let from_cartridge () =
   Alcotest.check Alcotest.bool "nothing left of Cartridge" false
     (exists "settings/Cartridge" || exists "data/Cartridge");
   let moved_rom = in_home "data/Games/Games/Mega Drive/sonic.md" in
-  (match Guitype.Haiku.Message.read (in_home "settings/Games/Library") with
+  (match Guitype_haiku.Message.read (in_home "settings/Games/Library") with
   | Ok m ->
       Alcotest.check strings "the library names them there" [ moved_rom ]
         (List.map (fun (g : G.Game.t) -> g.path) (G.Library.of_message m))
-  | Error e -> Alcotest.failf "no library: %s" (Guitype.Haiku.error_to_string e));
-  (match Guitype.Haiku.Message.read (in_home "settings/Games settings") with
+  | Error e -> Alcotest.failf "no library: %s" (Guitype_haiku.error_to_string e));
+  (match Guitype_haiku.Message.read (in_home "settings/Games settings") with
   | Ok m -> (
       match Message.find "main window frame" m with
       | [ Rect (l, t, _, _) ] ->
@@ -399,8 +449,8 @@ let from_cartridge () =
             "the window's frame" (10., 20.) (l, t)
       | _ -> Alcotest.fail "no frame")
   | Error e ->
-      Alcotest.failf "no settings: %s" (Guitype.Haiku.error_to_string e));
-  (match Guitype.Haiku.Attribute.read ~name:"BEOS:TYPE" moved_rom with
+      Alcotest.failf "no settings: %s" (Guitype_haiku.error_to_string e));
+  (match Guitype_haiku.Attribute.read ~name:"BEOS:TYPE" moved_rom with
   | Some (String t) ->
       Alcotest.check Alcotest.string "a game's type"
         "application/x-vnd.sente-game" t
@@ -474,6 +524,44 @@ let game_settings () =
   Alcotest.check strings "none named" []
     (S.options (native "weather") Full_screen)
 
+let history () =
+  let module H = G.History in
+  let go place = H.go ~equal:String.equal place in
+  let keep gone =
+    H.keep ~equal:String.equal
+      ~there:(fun place -> not (List.mem place gone))
+      ~instead:(fun _ -> "shelf")
+  in
+  let rec all step t =
+    match step t with None -> [] | Some t -> H.now t :: all step t
+  in
+  let is name ~behind ~now ~ahead t =
+    Alcotest.check strings (name ^ ", behind") behind (all H.back t);
+    Alcotest.(check string) (name ^ ", now") now (H.now t);
+    Alcotest.check strings (name ^ ", ahead") ahead (all H.forward t)
+  in
+  let step f t = Option.value (f t) ~default:t in
+  let been = H.make "shelf" |> go "a" |> go "shelf" |> go "b" in
+  is "gone to" ~behind:[ "shelf"; "a"; "shelf" ] ~now:"b" ~ahead:[] been;
+  is "where it is already" ~behind:[ "shelf"; "a"; "shelf" ] ~now:"b" ~ahead:[]
+    (go "b" been);
+  is "back" ~behind:[ "a"; "shelf" ] ~now:"shelf" ~ahead:[ "b" ]
+    (step H.back been);
+  is "elsewhere from there" ~behind:[ "shelf"; "a"; "shelf" ] ~now:"c" ~ahead:[]
+    (go "c" (step H.back been));
+  is "changed" ~behind:[ "shelf"; "a"; "shelf" ] ~now:"B" ~ahead:[]
+    (H.change String.uppercase_ascii been);
+  is "all there" ~behind:[ "shelf"; "a"; "shelf" ] ~now:"b" ~ahead:[]
+    (keep [] been);
+  is "the one shown gone" ~behind:[ "a"; "shelf" ] ~now:"shelf" ~ahead:[]
+    (keep [ "b" ] been);
+  is "one behind gone" ~behind:[ "shelf" ] ~now:"b" ~ahead:[]
+    (keep [ "a" ] been);
+  is "one ahead gone" ~behind:[ "a"; "shelf" ] ~now:"shelf" ~ahead:[]
+    (keep [ "b" ] (step H.back been));
+  is "all but the shelf gone" ~behind:[] ~now:"shelf" ~ahead:[]
+    (keep [ "a"; "b" ] been)
+
 let () =
   Alcotest.run "games"
     [
@@ -490,10 +578,15 @@ let () =
           Alcotest.test_case "the library file" `Quick messages;
           Alcotest.test_case "the catalogue" `Quick catalogue;
           Alcotest.test_case "what can be installed" `Quick available;
+          Alcotest.test_case "Sente's repository" `Quick repository;
+          Alcotest.test_case "consoles named in a sentence" `Quick console_names;
+          Alcotest.test_case "each emulator's consoles" `Quick
+            emulators_consoles;
           Alcotest.test_case "thumbnails" `Quick thumbnails;
           Alcotest.test_case "players" `Quick players;
           Alcotest.test_case "play time" `Quick played;
           Alcotest.test_case "each game's settings" `Quick game_settings;
+          Alcotest.test_case "back and forward" `Quick history;
           Alcotest.test_case "Cartridge's files" `Quick from_cartridge;
         ] );
     ]

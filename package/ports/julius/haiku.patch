@@ -1,0 +1,151 @@
+diff --git a/src/platform/haiku/haiku.cpp b/src/platform/haiku/haiku.cpp
+new file mode 100644
+index 0000000..7c3d456
+--- /dev/null
++++ b/src/platform/haiku/haiku.cpp
+@@ -0,0 +1,94 @@
++/* The Caesar 3 folder, asked for with Haiku's own file panel and alert, where
++   other systems use tinyfiledialogs, which needs zenity or kdialog. SDL runs
++   the BApplication on its own thread, so the panel can be waited for here. */
++
++#include "platform/haiku/haiku.h"
++
++#include <Alert.h>
++#include <Entry.h>
++#include <FilePanel.h>
++#include <Looper.h>
++#include <Messenger.h>
++#include <OS.h>
++#include <Path.h>
++#include <String.h>
++#include <Window.h>
++
++#include <string.h>
++
++namespace {
++
++/* Receives the panel's answer: B_REFS_RECEIVED with the folder, or B_CANCEL
++   when it closes, which it also sends after a choice. */
++class PanelTarget : public BLooper {
++public:
++    PanelTarget() : BLooper("Caesar 3 folder"), done(create_sem(0, "chosen")) {}
++    ~PanelTarget() { delete_sem(done); }
++
++    void MessageReceived(BMessage *message)
++    {
++        switch (message->what) {
++            case B_REFS_RECEIVED: {
++                entry_ref ref;
++                BPath path;
++                if (message->FindRef("refs", &ref) == B_OK && path.SetTo(&ref) == B_OK) {
++                    folder = path.Path();
++                }
++                release_sem(done);
++                break;
++            }
++            case B_CANCEL:
++                release_sem(done);
++                break;
++            default:
++                BLooper::MessageReceived(message);
++        }
++    }
++
++    sem_id done;
++    BString folder;
++};
++
++}
++
++const char *haiku_ask_for_data_dir(int again)
++{
++    static char chosen[B_PATH_NAME_LENGTH];
++
++    if (again) {
++        BAlert *alert = new BAlert("Julius",
++            "This folder holds no Caesar 3 game.\n\n"
++            "Julius plays with the files of an installed Caesar 3: choose the "
++            "folder it is installed in.",
++            "Quit", "Choose folder" B_UTF8_ELLIPSIS, NULL,
++            B_WIDTH_AS_USUAL, B_WARNING_ALERT);
++        alert->SetShortcut(0, B_ESCAPE);
++        if (alert->Go() != 1) {
++            return NULL;
++        }
++    }
++
++    PanelTarget *target = new PanelTarget();
++    target->Run();
++    BMessenger messenger(target);
++    BFilePanel panel(B_OPEN_PANEL, &messenger, NULL, B_DIRECTORY_NODE, false,
++        NULL, NULL, true, true);
++    panel.SetButtonLabel(B_DEFAULT_BUTTON, "Choose");
++    /* Centred: Tracker places a panel where its last one was, on whatever
++       screen that was, which can leave it above this one's top. */
++    if (panel.Window()->Lock()) {
++        panel.Window()->SetTitle("Julius: choose your Caesar 3 folder");
++        panel.Window()->CenterOnScreen();
++        panel.Window()->Unlock();
++    }
++    panel.Show();
++    acquire_sem(target->done);
++
++    bool picked = target->folder.Length() > 0;
++    if (picked) {
++        strlcpy(chosen, target->folder.String(), sizeof(chosen));
++    }
++    target->Lock();
++    target->Quit();
++    return picked ? chosen : NULL;
++}
+diff --git a/src/platform/haiku/haiku.h b/src/platform/haiku/haiku.h
+new file mode 100644
+index 0000000..a24ead9
+--- /dev/null
++++ b/src/platform/haiku/haiku.h
+@@ -0,0 +1,16 @@
++#ifndef PLATFORM_HAIKU_H
++#define PLATFORM_HAIKU_H
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++/* The Caesar 3 folder, chosen in a file panel; again when the last one chosen
++   held no game. NULL when the player gives up. */
++const char *haiku_ask_for_data_dir(int again);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif
+diff --git a/src/platform/julius.c b/src/platform/julius.c
+index ecf2c7f..88901ef 100644
+--- a/src/platform/julius.c
++++ b/src/platform/julius.c
+@@ -38,10 +38,14 @@
+ #include <string.h>
+ #endif
+ 
+-#if defined(USE_TINYFILEDIALOGS) || defined(__ANDROID__) || defined(__IPHONEOS__)
++#if defined(USE_TINYFILEDIALOGS) || defined(__ANDROID__) || defined(__IPHONEOS__) || defined(__HAIKU__)
+ #define SHOW_FOLDER_SELECT_DIALOG
+ #endif
+ 
++#ifdef __HAIKU__
++#include "platform/haiku/haiku.h"
++#endif
++
+ #ifdef DRAW_FPS
+ #include "graphics/window.h"
+ #include "graphics/graphics.h"
+@@ -475,6 +479,8 @@ static const char *ask_for_data_dir(int again)
+     }
+     
+     return ios_show_c3_path_dialog(again);
++#elif defined __HAIKU__
++    return haiku_ask_for_data_dir(again);
+ #else
+     if (again) {
+         int result = tinyfd_messageBox("Wrong folder selected",

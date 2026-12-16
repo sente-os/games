@@ -1,0 +1,123 @@
+diff --git a/CorsixTH/Lua/app.lua b/CorsixTH/Lua/app.lua
+index 9f95afc..932c53e 100644
+--- a/CorsixTH/Lua/app.lua
++++ b/CorsixTH/Lua/app.lua
+@@ -75,6 +75,11 @@ function App:setCommandLine(...)
+     local setting, value = arg:match("^%-%-([^=]*)=(.*)$") --setting=value
+     if value then
+       self.command_line[setting] = value
++    elseif arg == "--windowed" or arg == "--fullscreen" then
++      self.command_line.fullscreen = arg == "--fullscreen"
++    elseif lfs.attributes(arg, "mode") == "directory" then
++      -- The folder of Theme Hospital's files, where the saves go too
++      self.command_line.game_files = arg
+     end
+   end
+ end
+@@ -118,6 +123,12 @@ function App:init()
+     conf_chunk(self.config)
+   end
+   self:fixConfig()
++  if self.command_line.fullscreen ~= nil then
++    self.config.fullscreen = self.command_line.fullscreen
++  end
++  if self.command_line.game_files then
++    self.config.theme_hospital_install = self.command_line.game_files
++  end
+   corsixth.require("filesystem")
+   local good_install_folder, error_message = self:checkInstallFolder()
+   self.good_install_folder = good_install_folder
+@@ -473,7 +484,9 @@ end
+ --! false on failure.
+ function App:initSavegameDir()
+   local conf_path = self.command_line["config-file"] or "config.txt"
++  local game_files = self.command_line.game_files
+   self.savegame_dir = self.config.savegames or
++      game_files and (game_files:gsub("/$", "") .. "/Saves") or
+       conf_path:match("^(.-)[^" .. pathsep .. "]*$") .. "Saves"
+ 
+   if self.savegame_dir:sub(-1, -1) == pathsep then
+diff --git a/CorsixTH/Lua/config_finder.lua b/CorsixTH/Lua/config_finder.lua
+index f2ceea8..f4f864c 100644
+--- a/CorsixTH/Lua/config_finder.lua
++++ b/CorsixTH/Lua/config_finder.lua
+@@ -35,7 +35,7 @@ if pathsep == "\\" then
+   config_path = os.getenv("AppData") or ourpath
+ else
+   -- Linux, OS X, etc.
+-  config_path = os.getenv("XDG_CONFIG_HOME") or pathconcat(os.getenv("HOME") or "~", ".config")
++  config_path = os.getenv("XDG_CONFIG_HOME") or pathconcat(os.getenv("HOME") or "~", "config/settings")
+ end
+ if config_path ~= ourpath then
+   config_path = pathconcat(config_path, "CorsixTH")
+@@ -103,7 +103,7 @@ local config_defaults = {
+   sound_volume = 0.5,
+   play_announcements = true,
+   announcement_volume = 0.5,
+-  play_music = true,
++  play_music = false,
+   music_volume = 0.5,
+   prevent_edge_scrolling = false,
+   capture_mouse = true,
+diff --git a/CorsixTH/Src/main.cpp b/CorsixTH/Src/main.cpp
+index cd7908e..816a62b 100644
+--- a/CorsixTH/Src/main.cpp
++++ b/CorsixTH/Src/main.cpp
+@@ -34,6 +34,11 @@ SOFTWARE.
+ #include "persist_lua.h"
+ #include "th_lua.h"
+ 
++#ifdef __HAIKU__
++#include <FindDirectory.h>
++#include <StorageDefs.h>
++#endif
++
+ #ifdef CORSIX_TH_SEARCH_LOCAL_DATADIRS
+ #include <array>
+ 
+@@ -127,6 +132,19 @@ std::string search_script_file(lua_State* L) {
+   }
+ #endif
+ 
++#ifdef __HAIKU__
++  // The script beside the program, wherever its package is installed
++  char program[B_PATH_NAME_LENGTH];
++  if (find_path(B_APP_IMAGE_SYMBOL, B_FIND_PATH_IMAGE_PATH, nullptr, program,
++                sizeof(program)) == B_OK) {
++    std::string path(program);
++    path.erase(path.rfind('/') + 1);
++    path += "CorsixTH.lua";
++    if (file_exists(path)) return path;
++  }
++  return "";
++#endif
++
+   // 3. Check CORSIX_TH_INTERPRETER_PATH
+   if (file_exists(CORSIX_TH_INTERPRETER_PATH))
+     return CORSIX_TH_INTERPRETER_PATH;
+diff --git a/CorsixTH/Src/th_gfx_sdl.cpp b/CorsixTH/Src/th_gfx_sdl.cpp
+index 7734d6b..ace3e7f 100644
+--- a/CorsixTH/Src/th_gfx_sdl.cpp
++++ b/CorsixTH/Src/th_gfx_sdl.cpp
+@@ -460,7 +460,12 @@ bool render_target::create(const render_target_creation_params* pParams) {
+   window =
+       SDL_CreateWindow("CorsixTH", SDL_WINDOWPOS_UNDEFINED,
+                        SDL_WINDOWPOS_UNDEFINED, pParams->width, pParams->height,
++#ifdef __HAIKU__
++                       // SDL makes it OpenGL's where its renderer is
++                       SDL_WINDOW_RESIZABLE);
++#else
+                        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
++#endif
+   if (!window) {
+     return false;
+   }
+@@ -468,6 +473,8 @@ bool render_target::create(const render_target_creation_params* pParams) {
+   Uint32 iRendererFlags =
+       (pParams->present_immediate ? 0 : SDL_RENDERER_PRESENTVSYNC);
+   renderer = SDL_CreateRenderer(window, -1, iRendererFlags);
++  if (!renderer) renderer = SDL_CreateRenderer(window, -1, 0);
++  if (!renderer) return false;
+ 
+   SDL_RendererInfo info;
+   SDL_GetRendererInfo(renderer, &info);

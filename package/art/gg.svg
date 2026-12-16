@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1000 530" width="1000" height="530" style="shape-rendering:geometricPrecision; fill-rule:evenodd; clip-rule:evenodd">
+ <defs>
+  <linearGradient id="shell" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="530">
+   <stop offset="0" stop-color="#6a6a6a"/>
+   <stop offset="0.12" stop-color="#474747"/>
+   <stop offset="0.6" stop-color="#333333"/>
+   <stop offset="1" stop-color="#1a1a1a"/>
+  </linearGradient>
+  <linearGradient id="face" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="510">
+   <stop offset="0" stop-color="#525252"/>
+   <stop offset="0.45" stop-color="#3a3a3a"/>
+   <stop offset="1" stop-color="#262626"/>
+  </linearGradient>
+  <linearGradient id="bezel" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="440">
+   <stop offset="0" stop-color="#1e1e1e"/>
+   <stop offset="1" stop-color="#0c0c0c"/>
+  </linearGradient>
+  <linearGradient id="lip" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="450">
+   <stop offset="0" stop-color="#7a7a7a"/>
+   <stop offset="0.3" stop-color="#3a3a3a"/>
+   <stop offset="1" stop-color="#202020"/>
+  </linearGradient>
+  <linearGradient id="frame" gradientUnits="userSpaceOnUse" x1="0" y1="60" x2="0" y2="352">
+   <stop offset="0" stop-color="#4a4a4a"/>
+   <stop offset="1" stop-color="#6e6e6e"/>
+  </linearGradient>
+  <linearGradient id="lcd" gradientUnits="userSpaceOnUse" x1="0" y1="77" x2="0" y2="335">
+   <stop offset="0" stop-color="#2c332d"/>
+   <stop offset="1" stop-color="#3f483f"/>
+  </linearGradient>
+  <linearGradient id="glare" gradientUnits="userSpaceOnUse" x1="420" y1="96" x2="480" y2="200">
+   <stop offset="0" stop-color="#ffffff" stop-opacity="0.08"/>
+   <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="disc" gradientUnits="objectBoundingBox" x1="0.5" y1="0" x2="0.5" y2="1">
+   <stop offset="0" stop-color="#1c1c1c"/>
+   <stop offset="1" stop-color="#3a3a3a"/>
+  </linearGradient>
+  <linearGradient id="cross" gradientUnits="userSpaceOnUse" x1="0" y1="157" x2="0" y2="273">
+   <stop offset="0" stop-color="#6e6e6e"/>
+   <stop offset="0.5" stop-color="#484848"/>
+   <stop offset="1" stop-color="#2e2e2e"/>
+  </linearGradient>
+  <linearGradient id="key" gradientUnits="objectBoundingBox" x1="0.5" y1="0" x2="0.5" y2="1">
+   <stop offset="0" stop-color="#5a5a5a"/>
+   <stop offset="0.55" stop-color="#363636"/>
+   <stop offset="1" stop-color="#222222"/>
+  </linearGradient>
+  <linearGradient id="keyrim" gradientUnits="objectBoundingBox" x1="0.5" y1="1" x2="0.5" y2="0">
+   <stop offset="0" stop-color="#3c3c3c"/>
+   <stop offset="1" stop-color="#151515"/>
+  </linearGradient>
+  <linearGradient id="start" gradientUnits="objectBoundingBox" x1="0.5" y1="0" x2="0.5" y2="1">
+   <stop offset="0" stop-color="#7ea0ee"/>
+   <stop offset="0.55" stop-color="#3a63cc"/>
+   <stop offset="1" stop-color="#22409a"/>
+  </linearGradient>
+  <linearGradient id="hi" gradientUnits="objectBoundingBox" x1="0.5" y1="0" x2="0.5" y2="1">
+   <stop offset="0" stop-color="#ffffff" stop-opacity="0.7"/>
+   <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+  </linearGradient>
+  <g id="holes"><circle cx="123.0" cy="369.5" r="3.4"/><circle cx="136.5" cy="369.5" r="3.4"/><circle cx="150.0" cy="369.5" r="3.4"/><circle cx="163.5" cy="369.5" r="3.4"/><circle cx="177.0" cy="369.5" r="3.4"/><circle cx="109.5" cy="383.0" r="3.4"/><circle cx="123.0" cy="383.0" r="3.4"/><circle cx="136.5" cy="383.0" r="3.4"/><circle cx="150.0" cy="383.0" r="3.4"/><circle cx="163.5" cy="383.0" r="3.4"/><circle cx="177.0" cy="383.0" r="3.4"/><circle cx="190.5" cy="383.0" r="3.4"/><circle cx="96.0" cy="396.5" r="3.4"/><circle cx="109.5" cy="396.5" r="3.4"/><circle cx="123.0" cy="396.5" r="3.4"/><circle cx="136.5" cy="396.5" r="3.4"/><circle cx="150.0" cy="396.5" r="3.4"/><circle cx="163.5" cy="396.5" r="3.4"/><circle cx="177.0" cy="396.5" r="3.4"/><circle cx="190.5" cy="396.5" r="3.4"/><circle cx="204.0" cy="396.5" r="3.4"/><circle cx="96.0" cy="410.0" r="3.4"/><circle cx="109.5" cy="410.0" r="3.4"/><circle cx="123.0" cy="410.0" r="3.4"/><circle cx="136.5" cy="410.0" r="3.4"/><circle cx="150.0" cy="410.0" r="3.4"/><circle cx="163.5" cy="410.0" r="3.4"/><circle cx="177.0" cy="410.0" r="3.4"/><circle cx="190.5" cy="410.0" r="3.4"/><circle cx="204.0" cy="410.0" r="3.4"/><circle cx="96.0" cy="423.5" r="3.4"/><circle cx="109.5" cy="423.5" r="3.4"/><circle cx="123.0" cy="423.5" r="3.4"/><circle cx="136.5" cy="423.5" r="3.4"/><circle cx="150.0" cy="423.5" r="3.4"/><circle cx="163.5" cy="423.5" r="3.4"/><circle cx="177.0" cy="423.5" r="3.4"/><circle cx="190.5" cy="423.5" r="3.4"/><circle cx="204.0" cy="423.5" r="3.4"/><circle cx="109.5" cy="437.0" r="3.4"/><circle cx="123.0" cy="437.0" r="3.4"/><circle cx="136.5" cy="437.0" r="3.4"/><circle cx="150.0" cy="437.0" r="3.4"/><circle cx="163.5" cy="437.0" r="3.4"/><circle cx="177.0" cy="437.0" r="3.4"/><circle cx="190.5" cy="437.0" r="3.4"/><circle cx="123.0" cy="450.5" r="3.4"/><circle cx="136.5" cy="450.5" r="3.4"/><circle cx="150.0" cy="450.5" r="3.4"/><circle cx="163.5" cy="450.5" r="3.4"/><circle cx="177.0" cy="450.5" r="3.4"/></g>
+ </defs>
+
+ <!-- body -->
+ <path id="outline" fill="url(#shell)" stroke="#1a1a1a" stroke-width="0.5" d="M150 40C210 37 248 32 276 16 294 5 312 2 340 2L660 2C688 2 706 5 724 16 752 32 790 37 850 40 952 46 1000 140 1000 270 1000 410 958 526 846 528 770 529 700 512 500 512 300 512 230 529 154 528 42 526 0 410 0 270 0 140 48 46 150 40Z"/>
+ <!-- top edge, catching the light -->
+ <path fill="#ffffff" fill-opacity="0.4" d="M150 40C210 37 248 32 276 16 294 5 312 2 340 2L660 2C688 2 706 5 724 16 752 32 790 37 850 40 922 44 968 92 988 160 960 102 916 66 850 62 788 59 748 54 718 38 700 28 684 24 660 24L340 24C316 24 300 28 282 38 252 54 212 59 150 62 84 66 40 102 12 160 32 92 78 44 150 40Z"/>
+ <!-- the face, a step in from the rim -->
+ <path fill="url(#face)" d="M150 62C212 59 252 54 282 38 300 28 316 24 340 24L660 24C684 24 700 28 718 38 748 54 788 59 850 62 934 67 986 150 986 272 986 392 946 504 846 506 772 507 702 492 500 492 298 492 228 507 154 506 54 504 14 392 14 272 14 150 66 67 150 62Z"/>
+ <path fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1" d="M150 63C212 60 252 55 282 39 300 29 316 25 340 25L660 25C684 25 700 29 718 39 748 55 788 60 850 63"/>
+ <!-- shadow along the bottom rim -->
+ <path fill="#000000" fill-opacity="0.35" d="M0.3 200C8 222 14 246 14 272 14 392 54 504 154 506 228 507 298 492 500 492 702 492 772 507 846 506 946 504 986 392 986 272 986 246 992 222 999.7 200L1000 270C1000 410 958 526 846 528 770 529 700 512 500 512 300 512 230 529 154 528 42 526 0 410 0 270Z"/>
+
+ <path fill="#000000" fill-opacity="0.2" d="M290 12L710 12C756 12 778 34 778 72 778 182 770 272 746 342 728 398 712 450 672 474 648 490 606 496 500 496 394 496 352 490 328 474 288 450 272 398 254 342 230 272 222 182 222 72 222 34 244 12 290 12Z"/>
+ <!-- the raised surround of the screen -->
+ <path fill="url(#lip)" stroke="#1a1a1a" stroke-width="0.5" d="M298 12L702 12C744 12 766 32 766 70 766 178 758 266 734 336 716 392 700 444 664 466 642 480 602 486 500 486 398 486 358 480 336 466 300 444 284 392 266 336 242 266 234 178 234 70 234 32 256 12 298 12Z"/>
+ <path fill="#000000" fill-opacity="0.25" d="M266 336C284 392 300 444 336 466 358 480 398 486 500 486 602 486 642 480 664 466 700 444 716 392 734 336 714 386 696 432 662 452 640 466 600 472 500 472 400 472 360 466 338 452 304 432 286 386 266 336Z"/>
+ <!-- the bezel -->
+ <path fill="url(#bezel)" stroke="#000000" stroke-width="0.5" d="M300 24L700 24C736 24 754 40 754 72 754 176 746 260 724 326 708 376 694 420 662 444 640 460 600 464 500 464 400 464 360 460 338 444 306 420 292 376 276 326 254 260 246 176 246 72 246 40 264 24 300 24Z"/>
+ <path fill="#ffffff" fill-opacity="0.07" d="M300 24L700 24C736 24 754 40 754 72L754 96C640 66 360 66 246 96L246 72C246 40 264 24 300 24Z"/>
+
+ <!-- the screen -->
+ <rect x="338" y="58" width="324" height="296" rx="10" fill="#000000" fill-opacity="0.5"/>
+ <rect x="340" y="60" width="320" height="292" rx="9" fill="url(#frame)" stroke="#161616" stroke-width="0.5"/>
+ <path fill="#000000" fill-opacity="0.3" d="M349 60L651 60C656 60 660 64 660 69L660 74 340 74 340 69C340 64 344 60 349 60Z"/>
+ <rect x="356" y="76" width="288" height="260" rx="3" fill="url(#lcd)" stroke="#1c201c" stroke-width="0.5"/>
+ <path fill="#000000" fill-opacity="0.35" d="M359 76L641 76C643 76 644 77 644 79L644 88C560 84 440 84 356 88L356 79C356 77 357 76 359 76Z"/>
+ <path fill="url(#glare)" d="M356 88C440 84 560 84 644 88L644 104C560 150 450 200 356 270Z"/>
+
+ <!-- GAME GEAR, its three dots, and the power light -->
+ <g transform="skewX(-12)">
+  <ellipse cx="302" cy="104" rx="8" ry="5.5" fill="#d23a3a"/>
+  <ellipse cx="321" cy="104" rx="8" ry="5.5" fill="#2f9e5e"/>
+  <ellipse cx="340" cy="104" rx="8" ry="5.5" fill="#3a6fd2"/>
+ </g>
+ <g fill="#e6e6e6" font-family="Helvetica, Arial, sans-serif" font-weight="bold" text-anchor="middle">
+  <text x="294" y="140" font-size="21">GAME</text>
+  <text x="294" y="162" font-size="21">GEAR</text>
+ </g>
+ <circle cx="294" cy="196" r="5" fill="#000000"/>
+ <circle cx="294" cy="196" r="3.8" fill="#3a1414"/>
+ <circle cx="293" cy="194.8" r="1.3" fill="#ffffff" fill-opacity="0.4"/>
+ <text x="294" y="217" fill="#cccccc" font-family="Helvetica, Arial, sans-serif" font-size="8.5" text-anchor="middle">POWER</text>
+
+ <!-- SEGA, and what it is -->
+ <text x="706" y="196" fill="#e6e6e6" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="27" text-anchor="middle" letter-spacing="1">SEGA</text>
+ <g fill="#3aa58a" font-family="Helvetica, Arial, sans-serif" font-size="9.5">
+  <text x="674" y="214">PORTABLE</text>
+  <text x="674" y="226">VIDEO GAME</text>
+  <text x="674" y="238">SYSTEM</text>
+ </g>
+
+ <!-- the D-pad -->
+ <circle cx="140" cy="215" r="80" fill="#ffffff" fill-opacity="0.12"/>
+ <circle cx="140" cy="213" r="78" fill="#000000" fill-opacity="0.5"/>
+ <circle cx="140" cy="213" r="74" fill="#000000"/>
+ <circle cx="140" cy="215" r="66" fill="url(#disc)" stroke="#111111" stroke-width="0.5"/>
+ <path fill="#ffffff" fill-opacity="0.18" d="M76 222C80 254 106 280 140 280 174 280 200 254 204 222 198 250 172 274 140 274 108 274 82 250 76 222Z"/>
+ <path fill="#000000" fill-opacity="0.5" d="M120 165L160 165C163 165 165 167 165 170L165 190 185 190C188 190 190 192 190 195L190 235C190 238 188 240 185 240L165 240 165 260C165 263 163 265 160 265L120 265C117 265 115 263 115 260L115 240 95 240C92 240 90 238 90 235L90 195C90 192 92 190 95 190L115 190 115 170C115 167 117 165 120 165Z" transform="translate(0,3)"/>
+ <path fill="url(#cross)" stroke="#141414" stroke-width="0.5" d="M120 159L160 159C163 159 165 161 165 164L165 190 191 190C194 190 196 192 196 195L196 235C196 238 194 240 191 240L165 240 165 266C165 269 163 271 160 271L120 271C117 271 115 269 115 266L115 240 89 240C86 240 84 238 84 235L84 195C84 192 86 190 89 190L115 190 115 164C115 161 117 159 120 159Z"/>
+ <path fill="#ffffff" fill-opacity="0.5" d="M120 159.5L160 159.5C162.5 159.5 164.5 161.5 164.5 164L164.5 166C150 163 130 163 115.5 166L115.5 164C115.5 161.5 117.5 159.5 120 159.5Z"/>
+ <path fill="#ffffff" fill-opacity="0.25" d="M89 190.5L115.5 190.5 115.5 194 84.5 196C84.5 193 86 190.5 89 190.5ZM164.5 190.5L191 190.5C194 190.5 195.5 193 195.5 196L164.5 194Z"/>
+ <path fill="#000000" fill-opacity="0.22" d="M165 240L191 240C194 240 196 238 196 235L196 228 172 228ZM115 240L89 240C86 240 84 238 84 235L84 228 108 228ZM120 271L160 271C163 271 165 269 165 266L165 258 115 258 115 266C115 269 117 271 120 271Z"/>
+ <circle cx="140" cy="215" r="14" fill="#000000" fill-opacity="0.12"/>
+ <circle cx="140" cy="216" r="12" fill="#ffffff" fill-opacity="0.08"/>
+
+ <!-- the speaker -->
+ <use xlink:href="#holes" fill="#ffffff" fill-opacity="0.12" transform="translate(0,1.4)"/>
+ <use xlink:href="#holes" fill="#0a0a0a"/>
+
+ <!-- Start -->
+ <circle cx="850" cy="190" r="26" fill="#ffffff" fill-opacity="0.12"/>
+ <circle cx="850" cy="188" r="25" fill="#000000"/>
+ <circle cx="850" cy="190" r="20" fill="url(#start)" stroke="#142a66" stroke-width="0.5"/>
+ <ellipse cx="850" cy="181" rx="12" ry="7" fill="url(#hi)" fill-opacity="0.8"/>
+ <text x="884" y="195" fill="#e6e6e6" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="14">START</text>
+
+ <!-- 1 and 2 -->
+ <path fill="none" stroke="#000000" stroke-opacity="0.5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M772 316L772 292 860 238 948 238"/>
+ <path fill="none" stroke="#ffffff" stroke-opacity="0.15" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" d="M773.5 317.5L773.5 293.5 861 240 948 240"/>
+ <text x="790" y="306" fill="#d9d9d9" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="15" text-anchor="middle">1</text>
+ <text x="932" y="230" fill="#d9d9d9" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="15" text-anchor="middle">2</text>
+
+ <circle cx="812" cy="352" r="42" fill="#ffffff" fill-opacity="0.12"/>
+ <circle cx="812" cy="350" r="41" fill="#000000"/>
+ <circle cx="812" cy="352" r="35" fill="url(#keyrim)" stroke="#0e0e0e" stroke-width="0.5"/>
+ <circle cx="812" cy="351" r="30" fill="url(#key)"/>
+ <ellipse cx="812" cy="336" rx="19" ry="11" fill="url(#hi)" fill-opacity="0.6"/>
+
+ <circle cx="904" cy="292" r="42" fill="#ffffff" fill-opacity="0.12"/>
+ <circle cx="904" cy="290" r="41" fill="#000000"/>
+ <circle cx="904" cy="292" r="35" fill="url(#keyrim)" stroke="#0e0e0e" stroke-width="0.5"/>
+ <circle cx="904" cy="291" r="30" fill="url(#key)"/>
+ <ellipse cx="904" cy="276" rx="19" ry="11" fill="url(#hi)" fill-opacity="0.6"/>
+</svg>

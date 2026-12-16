@@ -1,0 +1,6 @@
+resource app_signature "application/x-vnd.bvschaik-julius";
+resource app_flags B_SINGLE_LAUNCH;
+resource app_version {
+	major = 1, middle = 8, minor = 0, variety = B_APPV_FINAL, internal = 0,
+	short_info = "Julius", long_info = "Julius 1.8.0, an open engine for Caesar III"
+};

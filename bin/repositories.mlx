@@ -1,0 +1,236 @@
+(* The system's package repositories, in a window as Bento's: each enabled,
+   disabled or deleted, and one added by its address. Games installs its
+   emulators and PC games from Sente's, so a copy of Games installed from a
+   package file has the same way to it as Bento. Kept as Bento keeps it, which
+   changes there first. *)
+
+open Guitype
+module Haiku = Guitype_haiku
+module Package_kit = Haiku.Package_kit
+module R = Reactive
+
+(* What is being done to the repositories, as a person reads it. *)
+type status = Idle | Working of string
+
+(* A repository as the window lists it: one of the system's, or one it had,
+   kept to be enabled again. *)
+type repository = { name : string; url : string; enabled : bool }
+
+(* The repositories a person has had, enabled or not, as Haiku's own
+   Repositories preferences keep them, in its file: a repository disabled in
+   one is there to be enabled in the other. *)
+let known_file () =
+  Filename.concat (Files.folder Settings) "Repositories_settings"
+
+let known () =
+  match Haiku.Message.read (known_file ()) with
+  | Error (`Storage _) -> []
+  | Ok message ->
+      let strings field =
+        List.filter_map
+          (function
+            | Haiku.Message.String s -> Some s
+            | Int32 _ | Int64 _ | Bool _ | Float _ | Rect _ | Message _ -> None)
+          (Haiku.Message.find field message)
+      in
+      List.of_seq
+        (Seq.zip
+           (List.to_seq (strings "repo_name"))
+           (List.to_seq (strings "repo_url")))
+
+let keep_known known =
+  let others =
+    match Haiku.Message.read (known_file ()) with
+    | Error (`Storage _) -> []
+    | Ok message ->
+        List.filter
+          (fun (field, _) ->
+            not (String.equal field "repo_name" || String.equal field "repo_url"))
+          message
+  in
+  let strings field pick =
+    List.map
+      (fun repository -> (field, Haiku.Message.String (pick repository)))
+      known
+  in
+  Result.map_error Haiku.error_to_string
+    (Haiku.Message.write (known_file ())
+       (others @ strings "repo_name" fst @ strings "repo_url" snd))
+
+(* The system's, enabled, then those only known, by name; one URL once. *)
+let listed ~enabled ~known =
+  let add ~enabled found (name, url) =
+    if List.exists (fun r -> String.equal r.url url) found then found
+    else { name; url; enabled } :: found
+  in
+  let found = List.fold_left (add ~enabled:true) [] enabled in
+  List.fold_left (add ~enabled:false) found known
+  |> List.sort (fun a b -> String.compare a.name b.name)
+
+let packages_text ~(repositories : Package_kit.repository list) r =
+  if not r.enabled then "Disabled"
+  else
+    let offered =
+      List.find_opt
+        (fun (p : Package_kit.repository) -> String.equal p.base_url r.url)
+        repositories
+    in
+    match
+      Option.fold ~none:0
+        ~some:(fun (p : Package_kit.repository) -> List.length p.packages)
+        offered
+    with
+    | 1 -> "1 package"
+    | n -> Printf.sprintf "%d packages" n
+
+(* [work ~doing f] does [f] in its turn, saying [doing] meanwhile, and reads
+   the repositories again once it is done. *)
+let window ~(repositories : Package_kit.repository list R.accessor)
+    ~(status : status R.accessor) ~work ~close =
+  let ( let* ) = Result.bind in
+  let known_now, set_known = R.create_signal (known ()) in
+  let all =
+    R.create_memo (fun () ->
+        listed
+          ~enabled:
+            (List.map
+               (fun (r : Package_kit.repository) -> (r.name, r.base_url))
+               (R.get repositories))
+          ~known:(R.get known_now))
+  in
+  let working () =
+    match R.get status with Working _ -> true | Idle -> false
+  in
+  (* A URL to add: one typed, and not a repository's here. *)
+  let usable text =
+    let url = String.trim text in
+    (not (working ()))
+    && (not (String.equal url ""))
+    && not (List.exists (fun r -> String.equal r.url url) (R.get all))
+  in
+  let said result = Result.map_error Package_kit.error_to_string result in
+  let keep repositories =
+    Result.map
+      (fun () -> R.set set_known repositories)
+      (keep_known repositories)
+  in
+  let without url =
+    List.filter (fun (_, u) -> not (String.equal u url)) (R.get known_now)
+  in
+  (* The repository work is being done to: its card says what. *)
+  let acting, set_acting = R.create_signal "" in
+  let adding, set_adding = R.create_signal "" in
+  (* Package Kit says no more than "Invalid Argument" of an address that
+     leads to no repository. *)
+  let added url =
+    Result.map_error
+      (fun (`Package_kit message as e) ->
+        if String.ends_with ~suffix:"Invalid Argument" message then
+          Printf.sprintf
+            "There is no repository at %s. Its address leads to its folder, as \
+             https://pkg.getsente.io/airos/arm64."
+            url
+        else Package_kit.error_to_string e)
+      (Package_kit.add_repository url)
+  in
+  let add () =
+    let url = String.trim (R.get adding) in
+    if
+      not
+        (List.exists
+           (fun scheme -> String.starts_with ~prefix:scheme url)
+           [ "https://"; "http://"; "file://" ])
+    then
+      App.fork (fun () ->
+          Dialog.tell ~kind:Stop
+            (Printf.sprintf
+               "\u{201C}%s\u{201D} is not a repository's address: one begins \
+                with https://, as https://pkg.getsente.io/airos/arm64."
+               url))
+    else begin
+      R.set set_acting "";
+      work ~doing:"Adding the repository…" (fun () ->
+          let* (_name : string) = added url in
+          Ok (R.set set_adding ""))
+    end
+  in
+  let use r enabled =
+    R.set set_acting r.url;
+    if enabled then
+      work
+        ~doing:("Enabling " ^ r.name ^ "…")
+        (fun () -> Result.map (fun (_name : string) -> ()) (added r.url))
+    else
+      work
+        ~doing:("Disabling " ^ r.name ^ "…")
+        (fun () ->
+          let* () = keep ((r.name, r.url) :: without r.url) in
+          said (Package_kit.remove_repository r.name))
+  in
+  let remove r =
+    let text =
+      Printf.sprintf
+        "Delete the repository %s? What was installed from it stays, but is no \
+         longer updated."
+        r.name
+    in
+    if Dialog.alert ~text ~buttons:[ ("Cancel", false); ("Delete", true) ] ()
+    then begin
+      R.set set_acting r.url;
+      work
+        ~doing:("Deleting " ^ r.name ^ "…")
+        (fun () ->
+          let* () =
+            if r.enabled then said (Package_kit.remove_repository r.name)
+            else Ok ()
+          in
+          keep (without r.url))
+    end
+  in
+  let tile repository =
+    let r () = (R.get repository : repository) in
+    <Tile on_click=ignore>
+      <Row>
+        <Column spacing=No_spacing>
+          <Tile.Name>(r ()).name</Tile.Name>
+          <Tile.Text>(r ()).url</Tile.Text>
+          <Tile.Text>
+            (match R.get status with
+            | Working doing when String.equal (R.get acting) (r ()).url -> doing
+            | Working _ | Idle ->
+                packages_text ~repositories:(R.get repositories) (r ()))
+          </Tile.Text>
+        </Column>
+        (* Set again as each piece of work ends: one that failed leaves
+           the box as the click made it. *)
+        <Checkbox
+          enabled=(not (working ()))
+          checked=(match R.get status with Idle | Working _ -> (r ()).enabled)
+          on_toggle=(fun enabled -> use (r ()) enabled)>
+          "Enabled"
+        </Checkbox>
+        <Button enabled=(not (working ())) on_click=(fun () -> remove (r ()))>
+          "Delete"
+        </Button>
+      </Row>
+    </Tile>
+  in
+  <Window
+    title="Repositories"
+    size=(48., 0.)
+    resizable=false
+    shortcuts=[ (Key.Escape, close) ]
+    on_close=close>
+    <For key=(fun r -> r.url) each=(R.get all)>tile</For>
+    <Row>
+      <Text_field
+        label="New repository:"
+        text=(R.get adding)
+        enabled=(not (working ()))
+        on_change=(R.set set_adding)
+      />
+      <Button default=true enabled=(usable (R.get adding)) on_click=add>
+        "Add"
+      </Button>
+    </Row>
+  </Window>

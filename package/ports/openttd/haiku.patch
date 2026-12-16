@@ -1,0 +1,258 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 2891bee..979dece 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -291,7 +291,7 @@ include(Catch)
+ catch_discover_tests(openttd_test)
+ 
+ if(HAIKU)
+-    target_link_libraries(openttd_lib "be" "network" "midi")
++    target_link_libraries(openttd_lib "be" "network")
+ endif()
+ 
+ if(IPO_FOUND)
+diff --git a/src/core/random_func.cpp b/src/core/random_func.cpp
+index cbf8cc9..20ad3ba 100644
+--- a/src/core/random_func.cpp
++++ b/src/core/random_func.cpp
+@@ -25,6 +25,8 @@
+ #	include <bcrypt.h>
+ #elif defined(__APPLE__) || defined(__NetBSD__) || defined(__FreeBSD__)
+ /* No includes required. */
++#elif defined(__HAIKU__)
++#	include <unistd.h>
+ #elif defined(__GLIBC__) && ((__GLIBC__ > 2) || ((__GLIBC__ == 2) && (__GLIBC_MINOR__ >= 25)))
+ #	include <sys/random.h>
+ #elif defined(__EMSCRIPTEN__)
+@@ -99,6 +101,8 @@ void RandomBytesWithFallback(std::span<uint8_t> buf)
+ #elif defined(__APPLE__) || defined(__NetBSD__) || defined(__FreeBSD__) || defined(__OpenBSD__)
+ 	arc4random_buf(buf.data(), buf.size());
+ 	return;
++#elif defined(__HAIKU__)
++	if (getentropy(buf.data(), buf.size()) == 0) return;
+ #elif defined(__GLIBC__) && ((__GLIBC__ > 2) || ((__GLIBC__ == 2) && (__GLIBC_MINOR__ >= 25)))
+ 	auto res = getrandom(buf.data(), buf.size(), 0);
+ 	if (res > 0 && static_cast<size_t>(res) == buf.size()) return;
+diff --git a/src/ini.cpp b/src/ini.cpp
+index 4c87f08..6f6ebb0 100644
+--- a/src/ini.cpp
++++ b/src/ini.cpp
+@@ -17,7 +17,7 @@
+ #	include <emscripten.h>
+ #endif
+ 
+-#if (defined(_POSIX_C_SOURCE) && _POSIX_C_SOURCE >= 199309L) || (defined(_XOPEN_SOURCE) && _XOPEN_SOURCE >= 500)
++#if (defined(_POSIX_C_SOURCE) && _POSIX_C_SOURCE >= 199309L) || (defined(_XOPEN_SOURCE) && _XOPEN_SOURCE >= 500) || defined(__HAIKU__)
+ # include <unistd.h>
+ # include <fcntl.h>
+ #endif
+diff --git a/src/main_gui.cpp b/src/main_gui.cpp
+index f54c7d6..9d1d835 100644
+--- a/src/main_gui.cpp
++++ b/src/main_gui.cpp
+@@ -595,8 +595,10 @@ void ShowVitalWindows()
+  */
+ void GameSizeChanged()
+ {
+-	_cur_resolution.width  = _screen.width;
+-	_cur_resolution.height = _screen.height;
++	if (!_fullscreen) {
++		_cur_resolution.width  = _screen.width;
++		_cur_resolution.height = _screen.height;
++	}
+ 	ScreenSizeChanged();
+ 	RelocateAllWindows(_screen.width, _screen.height);
+ 	MarkWholeScreenDirty();
+diff --git a/src/music/CMakeLists.txt b/src/music/CMakeLists.txt
+index cf60e78..b224a96 100644
+--- a/src/music/CMakeLists.txt
++++ b/src/music/CMakeLists.txt
+@@ -31,12 +31,6 @@ if(NOT OPTION_DEDICATED)
+         CONDITION UNIX
+     )
+ 
+-    add_files(
+-        bemidi.cpp
+-        bemidi.h
+-        CONDITION HAIKU
+-    )
+-
+     add_files(
+         midi.h
+         midifile.cpp
+diff --git a/src/network/core/http_curl.cpp b/src/network/core/http_curl.cpp
+index 8616dfa..fffca7a 100644
+--- a/src/network/core/http_curl.cpp
++++ b/src/network/core/http_curl.cpp
+@@ -36,6 +36,7 @@ static constexpr std::initializer_list<std::string_view> _certificate_files = {
+ 	"/etc/pki/tls/cacert.pem"sv,                           // OpenELEC
+ 	"/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem"sv, // CentOS/RHEL 7
+ 	"/etc/ssl/cert.pem"sv,                                 // Alpine Linux
++	"/boot/system/data/ssl/CARootCertificates.pem"sv,      // Haiku
+ };
+ /** List of certificate directories, depending on OS. Taken from: https://go.dev/src/crypto/x509/root_linux.go. */
+ static constexpr std::initializer_list<std::string_view> _certificate_directories = {
+diff --git a/src/openttd.cpp b/src/openttd.cpp
+index 7d585b0..00ec653 100644
+--- a/src/openttd.cpp
++++ b/src/openttd.cpp
+@@ -489,6 +489,10 @@ static std::vector<OptionData> CreateOptions()
+ 	options.push_back({ .type = ODF_NO_VALUE, .id = 'f', .shortname = 'f' });
+ #endif
+ 
++	/* As Games starts it. */
++	options.push_back({ .type = ODF_NO_VALUE, .id = 'w', .longname = "--windowed" });
++	options.push_back({ .type = ODF_NO_VALUE, .id = 'F', .longname = "--fullscreen" });
++
+ 	return options;
+ }
+ 
+@@ -513,6 +517,7 @@ int openttd_main(std::span<std::string_view> arguments)
+ 	std::unique_ptr<AfterNewGRFScan> scanner = std::make_unique<AfterNewGRFScan>();
+ 	bool dedicated = false;
+ 	bool only_local_path = false;
++	std::optional<bool> fullscreen;
+ 
+ 	extern bool _dedicated_forks;
+ 	_dedicated_forks = false;
+@@ -644,6 +649,8 @@ int openttd_main(std::span<std::string_view> arguments)
+ 		case 'c': _config_file = mgo.opt; break;
+ 		case 'x': scanner->save_config = false; break;
+ 		case 'X': only_local_path = true; break;
++		case 'w': fullscreen = false; break;
++		case 'F': fullscreen = true; break;
+ 		case 'h': break; // handled below
+ 		}
+ 		if (i == 'h' || i == -2) break;
+@@ -681,6 +688,7 @@ int openttd_main(std::span<std::string_view> arguments)
+ 	LoadFromConfig(true);
+ 
+ 	if (resolution.width != 0) _cur_resolution = resolution;
++	if (fullscreen.has_value()) _fullscreen = *fullscreen;
+ 
+ 	/* Limit width times height times bytes per pixel to fit a 32 bit
+ 	 * integer, This way all internal drawing routines work correctly.
+diff --git a/src/os/unix/unix.cpp b/src/os/unix/unix.cpp
+index 6032756..8734048 100644
+--- a/src/os/unix/unix.cpp
++++ b/src/os/unix/unix.cpp
+@@ -233,7 +233,11 @@ void OSOpenBrowser(const std::string &url)
+ 	if (child_pid != 0) return;
+ 
+ 	const char *args[3];
++#ifdef __HAIKU__
++	args[0] = "open";
++#else
+ 	args[0] = "xdg-open";
++#endif
+ 	args[1] = url.c_str();
+ 	args[2] = nullptr;
+ 	execvp(args[0], const_cast<char * const *>(args));
+diff --git a/src/safeguards.h b/src/safeguards.h
+index 8e3568e..f1affd4 100644
+--- a/src/safeguards.h
++++ b/src/safeguards.h
+@@ -50,7 +50,10 @@
+ #define memcmp SAFEGUARD_DO_NOT_USE_THIS_METHOD
+ #define memcpy SAFEGUARD_DO_NOT_USE_THIS_METHOD
+ #define memmove SAFEGUARD_DO_NOT_USE_THIS_METHOD
+-#define memset SAFEGUARD_DO_NOT_USE_THIS_METHOD
++/* Haiku uses memset for the FD_ZERO macro, meaning we cannot prevent it there. */
++#ifndef __HAIKU__
++#	define memset SAFEGUARD_DO_NOT_USE_THIS_METHOD
++#endif
+ 
+ /* Use fgets instead. */
+ #define gets      SAFEGUARD_DO_NOT_USE_THIS_METHOD
+diff --git a/src/table/settings/misc_settings.ini b/src/table/settings/misc_settings.ini
+index 86b15c3..7851496 100644
+--- a/src/table/settings/misc_settings.ini
++++ b/src/table/settings/misc_settings.ini
+@@ -161,7 +161,7 @@ name     = ""resolution""
+ type     = SLE_UINT
+ length   = 2
+ var      = _cur_resolution
+-def      = ""0,0""
++def      = ""800,600""
+ cat      = SC_BASIC
+ 
+ [SDTG_SSTR]
+diff --git a/src/table/settings/network_private_settings.ini b/src/table/settings/network_private_settings.ini
+index 63b5163..7ea67d2 100644
+--- a/src/table/settings/network_private_settings.ini
++++ b/src/table/settings/network_private_settings.ini
+@@ -94,7 +94,7 @@ cat      = SC_BASIC
+ var      = network.participate_survey
+ type     = SLE_UINT8
+ flags    = SettingFlag::NotInSave, SettingFlag::NoNetworkSync
+-def      = PS_ASK
++def      = PS_NO
+ min      = PS_ASK
+ max      = PS_YES
+ full     = _participate_survey
+diff --git a/src/video/sdl2_v.cpp b/src/video/sdl2_v.cpp
+index e31afce..8da3656 100644
+--- a/src/video/sdl2_v.cpp
++++ b/src/video/sdl2_v.cpp
+@@ -77,28 +77,6 @@ static void FindResolutions()
+ 	SortResolutions();
+ }
+ 
+-static void GetAvailableVideoMode(uint *w, uint *h)
+-{
+-	/* All modes available? */
+-	if (!_fullscreen || _resolutions.empty()) return;
+-
+-	/* Is the wanted mode among the available modes? */
+-	if (std::ranges::find(_resolutions, Dimension(*w, *h)) != _resolutions.end()) return;
+-
+-	/* Use the closest possible resolution */
+-	uint best = 0;
+-	uint delta = Delta(_resolutions[0].width, *w) * Delta(_resolutions[0].height, *h);
+-	for (uint i = 1; i != _resolutions.size(); ++i) {
+-		uint newdelta = Delta(_resolutions[i].width, *w) * Delta(_resolutions[i].height, *h);
+-		if (newdelta < delta) {
+-			best = i;
+-			delta = newdelta;
+-		}
+-	}
+-	*w = _resolutions[best].width;
+-	*h = _resolutions[best].height;
+-}
+-
+ static uint FindStartupDisplay(uint startup_display)
+ {
+ 	int num_displays = SDL_GetNumVideoDisplays();
+@@ -139,7 +117,7 @@ bool VideoDriver_SDL_Base::CreateMainWindow(uint w, uint h, uint flags)
+ 	flags |= SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE;
+ 
+ 	if (_fullscreen) {
+-		flags |= SDL_WINDOW_FULLSCREEN;
++		flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+ 	}
+ 
+ 	int x = SDL_WINDOWPOS_UNDEFINED, y = SDL_WINDOWPOS_UNDEFINED;
+@@ -180,7 +158,13 @@ bool VideoDriver_SDL_Base::CreateMainWindow(uint w, uint h, uint flags)
+ 
+ bool VideoDriver_SDL_Base::CreateMainSurface(uint w, uint h, bool resize)
+ {
+-	GetAvailableVideoMode(&w, &h);
++	/* Full screen is the desktop's own size: on Haiku a change of mode leaves a window. */
++	SDL_DisplayMode desktop;
++	if (_fullscreen && SDL_GetDesktopDisplayMode(this->startup_display, &desktop) == 0) {
++		w = desktop.w;
++		h = desktop.h;
++		resize = false;
++	}
+ 	Debug(driver, 1, "SDL2: using mode {}x{}", w, h);
+ 
+ 	if (!this->CreateMainWindow(w, h)) return false;
+@@ -704,7 +688,7 @@ bool VideoDriver_SDL_Base::ToggleFullscreen(bool fullscreen)
+ 	}
+ 
+ 	Debug(driver, 1, "SDL2: Setting {}", fullscreen ? "fullscreen" : "windowed");
+-	int ret = SDL_SetWindowFullscreen(this->sdl_window, fullscreen ? SDL_WINDOW_FULLSCREEN : 0);
++	int ret = SDL_SetWindowFullscreen(this->sdl_window, fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+ 	if (ret == 0) {
+ 		/* Switching resolution succeeded, set fullscreen value of window. */
+ 		_fullscreen = fullscreen;

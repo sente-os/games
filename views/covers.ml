@@ -3,8 +3,10 @@ module R = Guitype.Reactive
 module Icon = Guitype.Icon
 module Drawing = Guitype.Drawing
 module Canvas = Guitype.Canvas
+module Empty = Guitype.Empty
 module Pages = Guitype.Pages
 module Scroll = Guitype.Scroll
+module Frame = Guitype.Frame
 
 type 'a cover = {
   title : string;
@@ -23,6 +25,13 @@ let sides aspect =
   let high = 13. *. Float.sqrt (box /. aspect) in
   (high *. aspect, high)
 
+(* So many columns of covers of the aspect across, with their gaps. *)
+let across columns aspect =
+  1.5 +. (Float.of_int columns *. (fst (sides aspect) +. 1.5)) +. 0.5
+
+let narrowest = across 3
+let widest = across 5
+
 type plan = {
   em : float;
   columns : int;
@@ -38,9 +47,10 @@ let plan ~aspect ~captions ({ width; em; _ } : Drawing.size) =
   let wide = Float.round (em *. wide) and cover = Float.round (em *. cover) in
   let line = Float.ceil (em *. 1.36) in
   let gap = Float.round (em *. 1.5) in
+  let columns = Int.max 1 (Int.of_float ((width -. gap) /. (wide +. gap))) in
   {
     em;
-    columns = Int.max 1 (Int.of_float ((width -. gap) /. (wide +. gap)));
+    columns;
     cover;
     wide;
     tall =
@@ -88,14 +98,18 @@ let lines ~em ~wide title =
   if width title <= wide then [ line title ]
   else List.map line (break (String.length title - 1))
 
-let black = Drawing.Rgb (Color.rgb ~red:0 ~green:0 ~blue:0)
+let black = Drawing.Rgb Color.black
 let muted : Drawing.color = Mixed (Document_text, Document, 0.4)
 
 let draw_box plan ~(read : ?height:float -> string -> Drawing.picture option)
     ~frame:({ left; top; right; bottom } as frame : Drawing.rect) (c : _ cover)
     =
   let em = plan.em in
-  match Option.bind c.picture (fun file -> read ~height:plan.cover file) with
+  (* Twice as high as its frame, which is in points: a screen at 200% has two
+     pixels to each. *)
+  match
+    Option.bind c.picture (fun file -> read ~height:(plan.cover *. 2.) file)
+  with
   | Some picture -> [ Drawing.picture picture frame ]
   | None ->
       let center = (left +. right) /. 2. and middle = (top +. bottom) /. 2. in
@@ -178,20 +192,6 @@ let draw_cover plan ~read ~lines ~selected i (c : _ cover) =
         ])
   @ [ Drawing.area cell (Some c.value) ]
 
-let draw_empty { title; hint } ({ width; height; em; _ } : Drawing.size) =
-  let middle = height /. 2. in
-  let says ?bold size y text =
-    Drawing.text ~align:Center ?bold ~within:width muted ~size
-      { x = width /. 2.; y }
-      text
-  in
-  [
-    Drawing.fill Document
-      (Drawing.rounded { left = 0.; top = 0.; right = width; bottom = height });
-    says ~bold:true (em *. 1.3) (middle -. em) title;
-    says em (middle +. em) hint;
-  ]
-
 let drawn { tall; gap; _ } ({ top; bottom; _ } : Drawing.rect) =
   let row y = Float.to_int (Float.floor ((y -. gap) /. (tall +. gap))) in
   let more = bottom -. top in
@@ -199,7 +199,8 @@ let drawn { tall; gap; _ } ({ top; bottom; _ } : Drawing.rect) =
 
 let make ~covers ~selected ~on_select ~on_open ?(on_delete = fun _ -> ())
     ?(on_end = fun () -> ()) ?(aspect : float R.fixed = Const box)
-    ?(empty = R.Const { title = ""; hint = "" }) () =
+    ?narrowest:least ?widest:most ?(empty = R.Const { title = ""; hint = "" })
+    () =
   R.untrack @@ fun () ->
   let aspect = R.fixed aspect in
   let captions =
@@ -285,7 +286,7 @@ let make ~covers ~selected ~on_select ~on_open ?(on_delete = fun _ -> ())
         | End -> go (fun _ last -> last)
         | Enter -> chosen on_open
         | Delete -> chosen on_delete
-        | Page_up | Page_down | Backspace | Typed _ | Command _ -> ())
+        | Page_up | Page_down | Escape | Backspace | Char _ | Command _ -> ())
       ()
   in
   let count =
@@ -295,17 +296,33 @@ let make ~covers ~selected ~on_select ~on_open ?(on_delete = fun _ -> ())
       ignore (R.get count : int);
       if R.get at_end then R.untrack on_end);
   let nothing =
-    Canvas.make ~width:(Const 20.)
-      ~height:(Const (fun _ -> 6.))
-      ~grows:(Const Both)
-      ~draw:(Const (fun size -> draw_empty (R.get empty) size))
+    Empty.make ~document:(Const true)
+      ~title:(Derived (fun () -> (R.get empty).title))
+      ~hint:(Derived (fun () -> (R.get empty).hint))
       ()
   in
   Pages.make
     ~shown:(Derived (fun () -> if R.get count = 0 then 1 else 0))
     ~children:
       [
-        Const (Scroll.make ~border:(Const false) ~children:[ Const canvas ] ());
+        Const
+          (Scroll.make ~border:(Const false)
+             ~children:
+               [
+                 Const
+                   (Frame.make
+                      ~width:
+                        (Const
+                           (Frame.Between
+                              ( (match least with
+                                | Some least -> R.fixed least
+                                | None -> narrowest aspect),
+                                match most with
+                                | Some most -> R.fixed most
+                                | None -> widest aspect )))
+                      ~children:[ Const canvas ] ());
+               ]
+             ());
         Const nothing;
       ]
     ()

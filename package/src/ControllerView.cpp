@@ -11,6 +11,7 @@
 
 #include <algorithm>
 
+#include "Log.h"
 #include "Systems.h"
 
 ControllerView::ControllerView()
@@ -18,11 +19,11 @@ ControllerView::ControllerView()
 	BView("controller", B_WILL_DRAW | B_FRAME_EVENTS)
 {
 	float em = be_plain_font->Size();
-	SetExplicitMinSize(BSize(em * 32, em * 22));
+	SetExplicitMinSize(BSize(em * 26, em * 22));
 	SetViewColor(B_TRANSPARENT_COLOR);  // Draw() covers it all
 	fTable = BTranslationUtils::GetBitmap(DataFile("controllers/table.jpg").Path());
 	if (fTable == nullptr)
-		fprintf(stderr, "No picture at %s\n", DataFile("controllers/table.jpg").Path());
+		Log(LOG_ERR, "no picture at %s", DataFile("controllers/table.jpg").Path());
 }
 
 
@@ -44,7 +45,7 @@ ControllerView::SetSystem(const System* system)
 		name.SetToFormat("controllers/%s.png", system->id);
 		BBitmap* picture = BTranslationUtils::GetBitmap(DataFile(name).Path());
 		if (picture == nullptr)
-			fprintf(stderr, "No picture at %s\n", DataFile(name).Path());
+			Log(LOG_ERR, "no picture at %s", DataFile(name).Path());
 		fPictures[system] = picture;
 	}
 	Invalidate();

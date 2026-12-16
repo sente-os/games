@@ -1,0 +1,246 @@
+diff --git a/code/qcommon/files.c b/code/qcommon/files.c
+index b3b9f1e..13843dd 100644
+--- a/code/qcommon/files.c
++++ b/code/qcommon/files.c
+@@ -3387,7 +3387,7 @@ static void FS_Startup( const char *gameName )
+ 	fs_gogpath = Cvar_Get ("fs_gogpath", Sys_GogPath(), CVAR_INIT|CVAR_PROTECTED );
+ 	fs_microsoftstorepath = Cvar_Get ("fs_microsoftstorepath", Sys_MicrosoftStorePath(), CVAR_INIT|CVAR_PROTECTED );
+ 
+-#ifdef __APPLE__
++#if defined(__APPLE__) || defined(__HAIKU__)
+ 	fs_apppath = Cvar_Get ("fs_apppath", Sys_DefaultAppPath(), CVAR_INIT|CVAR_PROTECTED );
+ #endif
+ 
+diff --git a/code/qcommon/net_ip.c b/code/qcommon/net_ip.c
+index 294e4c0..ae5c0b5 100644
+--- a/code/qcommon/net_ip.c
++++ b/code/qcommon/net_ip.c
+@@ -80,7 +80,7 @@ static qboolean	winsockInitialized = qfalse;
+ #	include <sys/types.h>
+ #	include <sys/time.h>
+ #	include <unistd.h>
+-#	if !defined(__sun) && !defined(__sgi)
++#	if !defined(__sun) && !defined(__sgi) && !defined(__HAIKU__)
+ #		include <ifaddrs.h>
+ #	endif
+ 
+diff --git a/code/qcommon/q_platform.h b/code/qcommon/q_platform.h
+index 960f844..d2f8fa5 100644
+--- a/code/qcommon/q_platform.h
++++ b/code/qcommon/q_platform.h
+@@ -294,6 +294,31 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
+ 
+ #endif
+ 
++//================================================================= HAIKU ===
++
++#ifdef __HAIKU__
++
++#include <endian.h>
++
++#define OS_STRING "haiku"
++#define ID_INLINE inline
++#define PATH_SEP '/'
++
++#if defined __aarch64__
++#define ARCH_STRING "arm64"
++#elif defined __x86_64__
++#undef idx64
++#define idx64 1
++#define ARCH_STRING "x86_64"
++#define HAVE_VM_COMPILED
++#endif
++
++#define Q3_LITTLE_ENDIAN
++
++#define DLL_EXT ".so"
++
++#endif
++
+ //================================================================== IRIX ===
+ 
+ #ifdef __sgi
+diff --git a/code/qcommon/qcommon.h b/code/qcommon/qcommon.h
+index 1d9b61a..a9a51bc 100644
+--- a/code/qcommon/qcommon.h
++++ b/code/qcommon/qcommon.h
+@@ -1122,7 +1122,7 @@ char	*Sys_SteamPath(void);
+ char	*Sys_GogPath(void);
+ char	*Sys_MicrosoftStorePath(void);
+ 
+-#ifdef __APPLE__
++#if defined(__APPLE__) || defined(__HAIKU__)
+ char    *Sys_DefaultAppPath(void);
+ #endif
+ 
+diff --git a/code/renderergl1/tr_init.c b/code/renderergl1/tr_init.c
+index b2bc990..ad01211 100644
+--- a/code/renderergl1/tr_init.c
++++ b/code/renderergl1/tr_init.c
+@@ -1040,7 +1040,7 @@ void R_Register( void )
+ 	ri.Cvar_CheckRange( r_ext_multisample, 0, 4, qtrue );
+ 	r_overBrightBits = ri.Cvar_Get ("r_overBrightBits", "1", CVAR_ARCHIVE | CVAR_LATCH );
+ 	r_ignorehwgamma = ri.Cvar_Get( "r_ignorehwgamma", "0", CVAR_ARCHIVE | CVAR_LATCH);
+-	r_mode = ri.Cvar_Get( "r_mode", "-2", CVAR_ARCHIVE | CVAR_LATCH );
++	r_mode = ri.Cvar_Get( "r_mode", "4", CVAR_ARCHIVE | CVAR_LATCH );
+ 	r_fullscreen = ri.Cvar_Get( "r_fullscreen", "1", CVAR_ARCHIVE );
+ 	r_noborder = ri.Cvar_Get("r_noborder", "0", CVAR_ARCHIVE | CVAR_LATCH);
+ 	r_customwidth = ri.Cvar_Get( "r_customwidth", "1600", CVAR_ARCHIVE | CVAR_LATCH );
+diff --git a/code/sdl/sdl_glimp.c b/code/sdl/sdl_glimp.c
+index d5c38f6..decc8d5 100644
+--- a/code/sdl/sdl_glimp.c
++++ b/code/sdl/sdl_glimp.c
+@@ -456,6 +456,12 @@ static int GLimp_SetMode(int mode, qboolean fullscreen, qboolean noborder, qbool
+ 				"Cannot determine display aspect, assuming 1.333\n" );
+ 	}
+ 
++#ifdef __HAIKU__
++	// Full screen is the desktop's own size: a change of mode leaves a window
++	if( fullscreen )
++		mode = -2;
++#endif
++
+ 	ri.Printf (PRINT_ALL, "...setting mode %d:", mode );
+ 
+ 	if (mode == -2)
+@@ -508,7 +514,11 @@ static int GLimp_SetMode(int mode, qboolean fullscreen, qboolean noborder, qbool
+ 
+ 	if( fullscreen )
+ 	{
++#ifdef __HAIKU__
++		flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
++#else
+ 		flags |= SDL_WINDOW_FULLSCREEN;
++#endif
+ 		glConfig.isFullscreen = qtrue;
+ 	}
+ 	else
+@@ -769,6 +779,7 @@ static int GLimp_SetMode(int mode, qboolean fullscreen, qboolean noborder, qbool
+ 			continue;
+ 		}
+ 
++#ifndef __HAIKU__
+ 		if( fullscreen )
+ 		{
+ 			SDL_DisplayMode desiredMode;
+@@ -791,6 +802,7 @@ static int GLimp_SetMode(int mode, qboolean fullscreen, qboolean noborder, qbool
+ 				continue;
+ 			}
+ 		}
++#endif
+ 
+ 		SDL_SetWindowIcon( SDL_window, icon );
+ 
+@@ -1211,7 +1223,9 @@ void GLimp_EndFrame( void )
+ 
+ 		if( needToToggle )
+ 		{
++#ifndef __HAIKU__ // where the size changes with it
+ 			sdlToggled = SDL_SetWindowFullscreen( SDL_window, r_fullscreen->integer ) >= 0;
++#endif
+ 
+ 			// SDL_WM_ToggleFullScreen didn't work, so do it the slow way
+ 			if( !sdlToggled )
+diff --git a/code/sys/sys_main.c b/code/sys/sys_main.c
+index e3b63cb..2c3ac88 100644
+--- a/code/sys/sys_main.c
++++ b/code/sys/sys_main.c
+@@ -838,11 +838,35 @@ int main( int argc, char **argv )
+ 	Sys_SetBinaryPath( Sys_Dirname( argv[ 0 ] ) );
+ 	Sys_SetDefaultInstallPath( DEFAULT_BASEDIR );
+ 
++#ifdef __HAIKU__
++	// The game's code compiled for this processor, which has no VM compiler.
++	// A pure server, our own included, runs its paks' instead.
++	Q_strcat( commandLine, sizeof( commandLine ),
++		"+set vm_game 0 +set vm_cgame 0 +set vm_ui 0 +set sv_pure 0 " );
++#endif
++
+ 	// Concatenate the command line for passing to Com_Init
+ 	for( i = 1; i < argc; i++ )
+ 	{
+ 		qboolean containsSpaces;
+ 
++#ifdef __HAIKU__
++		// As Games starts it: how to show it, and the folder of its files
++		if( !strcmp( argv[i], "--windowed" ) || !strcmp( argv[i], "--fullscreen" ) )
++		{
++			Q_strcat( commandLine, sizeof( commandLine ),
++				va( "+set r_fullscreen %d ", argv[i][2] == 'f' ) );
++			continue;
++		}
++		if( argv[i][0] == '/' && i == argc - 1 && argv[i-1][0] != '+' &&
++			( i < 3 || argv[i-2][0] != '+' ) )
++		{
++			Q_strcat( commandLine, sizeof( commandLine ),
++				va( "+set fs_basepath \"%s\" ", argv[i] ) );
++			continue;
++		}
++#endif
++
+ 		// For security reasons we always detect --uri, even when PROTOCOL_HANDLER is undefined
+ 		// Any arguments after "--uri quake3://..." is ignored
+ 		if ( !strcmp( argv[i], "--uri" ) )
+diff --git a/code/sys/sys_unix.c b/code/sys/sys_unix.c
+index 2ed5f1b..ec9cc2c 100644
+--- a/code/sys/sys_unix.c
++++ b/code/sys/sys_unix.c
+@@ -44,7 +44,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
+ 
+ qboolean stdinIsATTY;
+ 
+-static char execBuffer[ 1024 ];
++static char execBuffer[ 4096 ]; // an error names all the files missing
+ static char *execBufferPointer;
+ static char *execArgv[ 16 ];
+ static int execArgc;
+@@ -1095,6 +1095,32 @@ Display a *nix dialog box
+ */
+ dialogResult_t Sys_Dialog( dialogType_t type, const char *message, const char *title )
+ {
++#ifdef __HAIKU__
++	int button;
++
++	Sys_ClearExecBuffer( );
++	Sys_AppendToExecBuffer( "alert" );
++	switch( type )
++	{
++		case DT_WARNING: Sys_AppendToExecBuffer( "--warning" ); break;
++		case DT_ERROR:   Sys_AppendToExecBuffer( "--stop" ); break;
++		default:         Sys_AppendToExecBuffer( "--info" ); break;
++	}
++	Sys_AppendToExecBuffer( message );
++	if( type == DT_YES_NO )
++		Sys_AppendToExecBuffer( "No" );
++	if( type == DT_OK_CANCEL )
++		Sys_AppendToExecBuffer( "Cancel" );
++	Sys_AppendToExecBuffer( type == DT_YES_NO ? "Yes" : "OK" );
++	button = Sys_Exec( );
++
++	switch( type )
++	{
++		case DT_YES_NO:    return button == 1 ? DR_YES : DR_NO;
++		case DT_OK_CANCEL: return button == 1 ? DR_OK : DR_CANCEL;
++		default:           return DR_OK;
++	}
++#else
+ 	typedef enum
+ 	{
+ 		NONE = 0,
+@@ -1156,6 +1182,7 @@ dialogResult_t Sys_Dialog( dialogType_t type, const char *message, const char *t
+ 
+ 	Com_DPrintf( S_COLOR_YELLOW "WARNING: failed to show a dialog\n" );
+ 	return DR_OK;
++#endif
+ }
+ #endif
+ 
+@@ -1317,7 +1344,7 @@ qboolean Sys_OpenFolderInPlatformFileManager( const char *path )
+ {
+ 	Sys_ClearExecBuffer( );
+ 
+-#ifdef __APPLE__
++#if defined(__APPLE__) || defined(__HAIKU__)
+ 	Sys_AppendToExecBuffer( "open" );
+ #else
+ 	Sys_AppendToExecBuffer( "xdg-open" );

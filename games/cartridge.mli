@@ -9,7 +9,7 @@ type folders = {
 }
 
 val move :
-  folders -> game_type:string -> (unit, [> Guitype.Haiku.error ]) result
+  folders -> game_type:string -> (unit, [> Guitype_haiku.error ]) result
 (** [move folders ~game_type] moves Cartridge's settings, data and cache folders
     to Games' when Games has none yet, so it happens once: the games, their
     saves and the Controls window's keys with them. The library then names the

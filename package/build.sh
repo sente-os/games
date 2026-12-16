@@ -1,56 +1,50 @@
 #!/bin/bash
-NAME=games VERSION=0.4 REVISION=42
+NAME=games VERSION=0.4.0 REVISION=1
 SUMMARY="Games, which plays console and PC games"
 DESCRIPTION="Plays Mega Drive, Master System and Game Gear games with the \
-Genesis Plus GX core, NES games with the FCEUmm core and Nintendo 64 games with \
-the Mupen64Plus-Next core, from a library of their covers and descriptions: in a \
-window or full screen, from the keyboard or game pads such as the PlayStation 4 \
-controller, each button set in its Controls window. The library also offers the \
-PC games of Sente's repository, such as Caesar III, each with its page, \
-installed when first played, and writes each game's details on its file, for \
-Tracker's columns and queries."
+Genesis Plus GX emulator, NES games with FCEUmm and Nintendo 64 games with \
+Mupen64Plus-Next, from a library of their covers and descriptions: in a window \
+or full screen, from the keyboard or game pads such as the PlayStation 4 \
+controller, each button set in its Controls window. The library offers the \
+PC games of Sente's repository, such as Caesar III, each with its page and \
+installed from it, its settings the emulators, and writes each game's \
+details on its file, for Tracker's columns and queries."
+CATEGORIES="games"
 LICENSE="MIT;MPL v2.0" COPYRIGHT="2026 Sente"
 HOMEPAGE="https://getsente.io"
 . "$(dirname "$0")/../lib.sh"
 
-# Run on Haiku from sente-os/packages, which has lib.sh: this folder is its
+# Run from sente-os/packages, which has lib.sh: this folder is its
 # packages/games, and this repository its src/games.
 #
 # Two programs. The library, in OCaml, in apps/. The player, which plays each
 # game and holds the Controls window, in Games' data, where no menu shows it:
 # libmedia for its sound, libdevice for game pads, libtranslation for the
 # controllers' pictures.
-ocaml_libraries
-opam exec -- dune build --profile release bin/main.exe > "$WORK/build.log" 2>&1
-APP=$STAGE$PREFIX/apps/Games
-mkdir -p "$(dirname "$APP")"
-cp _build/default/bin/main.exe "$APP"
-chmod 755 "$APP"
-rc -o "$WORK/Games.rsrc" "$REPO/packages/games/Games.rdef" \
-	"$REPO/packages/games/Icon.rdef"
-xres -o "$APP" "$WORK/Games.rsrc"
-mimeset -f "$APP"
+ocaml_program bin/main.exe apps/Games Games.rdef Icon.rdef
 
-cd "$REPO/packages/games/src"
-PLAYER=$STAGE$PREFIX/data/Games/Player
-mkdir -p "$(dirname "$PLAYER")"
-g++ -O2 -Wall -std=c++17 -o "$PLAYER" Player.cpp Emulator.cpp Hardware.cpp GameWindow.cpp \
-	GameView.cpp Input.cpp ControlsWindow.cpp ControllerView.cpp Library.cpp \
-	Attributes.cpp Systems.cpp -lbe -lmedia -ldevice -ltranslation \
-	>> "$WORK/build.log" 2>&1
-rc -o "$WORK/Player.rsrc" Player.rdef
-xres -o "$PLAYER" "$WORK/Player.rsrc"
-mimeset -f "$PLAYER"
+cxx_program src data/Games/Player Player.rdef -std=c++17 Player.cpp Emulator.cpp \
+	Hardware.cpp GameWindow.cpp GameView.cpp Input.cpp ControlsWindow.cpp \
+	ControllerView.cpp Library.cpp Attributes.cpp Systems.cpp Log.cpp \
+	-lbe -lmedia -ldevice -ltranslation
 
 # The game database, from OpenVGDB by scripts/openvgdb.sh, the
 # controllers' pictures, by scripts/controllers.sh, the consoles' icons, by
 # scripts/consoles.sh, with HaikuDepot's mark of a native package for the
 # native games, the player's icons' licence, by scripts/icons.py, and the
 # wallpaper, behind the name of a game with no picture.
+cd "$REPO/packages/games/src"
 cp -R data/background.jpg data/games.tsv data/controllers data/consoles data/native.hvif \
 	data/icons.txt "$STAGE$PREFIX/data/Games/"
 
-MENU=$STAGE$PREFIX/data/deskbar/menu/Applications
-mkdir -p "$MENU"
-ln -s ../../../../apps/Games "$MENU/Games"
-create_package fceumm_libretro genesis_plus_gx_libretro mupen64plus_next_libretro lib:libcurl
+# Sente's repository for this system, which Games sets up the first time it
+# runs without it: its emulators and PC games come from there, however Games
+# itself was installed.
+# $REPOSITORY is its folder there, as in airos/arm64, which the build names for
+# each system it builds for.
+echo "https://pkg.getsente.io/$REPOSITORY" > "$STAGE$PREFIX/data/Games/repository"
+
+deskbar_menu Games
+# The emulators are packages of their own (ports/), released beside Games and
+# installed from its library.
+create_package

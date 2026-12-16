@@ -1,16 +1,22 @@
 (* Games: the user's console games, played by the player in a process of
-   their own, and the native games of Sente's repository, installed from it
-   when first played. As OpenEmu's library is laid out: the consoles and
-   the native games on the left, the covers of the one chosen on the right;
-   a game opens its page, as a store's, where it is played. *)
+   their own, and the native games of Sente's repository, each installed from
+   its page. As OpenEmu's library is laid out: the consoles and the native
+   games on the left, the covers of the one chosen on the right; a game opens
+   its page, as a store's, where it is played or installed. Its settings, the
+   controllers and the emulators, are a window laid out as the library is. *)
 
 open Guitype
+module Haiku = Guitype_haiku
+module Package_kit = Haiku.Package_kit
 module R = Reactive
 module G = Games
 module Banner = Views.Banner
 module Covers = Views.Covers
 module Gallery = Views.Gallery
 
+(* The program's file, whose icon it wears: Deskbar starts it by a link in its
+   menu, which has none. *)
+let program = Unix.realpath Sys.executable_name
 let signature = "application/x-vnd.sente-games"
 let game_type = "application/x-vnd.sente-game"
 
@@ -32,7 +38,7 @@ type folders = {
 }
 
 let folders () =
-  let in_ folder name = Filename.concat (Haiku.Folder.find folder) name in
+  let in_ folder name = Filename.concat (Files.folder folder) name in
   let make path =
     (match Sys.mkdir path 0o755 with () -> () | exception Sys_error _ -> ());
     path
@@ -50,10 +56,14 @@ let folders () =
 
 let library_file f = Filename.concat f.settings "Library"
 let game_settings_file f = Filename.concat f.settings "Game settings"
-
-(* Sente's package repository, as pkgman's settings name it. *)
-let repository_name = "Sente"
 let player f = Filename.concat f.data "Player"
+
+(* How often Games looks for what was installed or uninstalled elsewhere: soon
+   enough to be there when the person comes back to it. *)
+let look_again = Mtime.Span.(2 * s)
+
+(* Where the system keeps a copy of each repository it has, one file each. *)
+let repositories_cache = "/boot/system/cache/package-repositories"
 let player_signature = "application/x-vnd.sente-games-player"
 
 (* The details Tracker shows of a game's file, as columns, and finds. *)
@@ -82,9 +92,8 @@ let write_cover path cover =
     match Haiku.Thumbnail.set path ~picture:cover with
     | Ok () -> ()
     | Error e ->
-        prerr_endline
-          ("Games could not give " ^ path ^ " its cover: "
-         ^ Haiku.error_to_string e)
+        Logging.warn (fun m ->
+            m "could not give %s its cover: %s" path (Haiku.error_to_string e))
 
 (* The game's details on its file, for Tracker; the library keeps them
    too, so a file that takes none is only less useful in Tracker. *)
@@ -109,13 +118,11 @@ let write_attributes (g : G.Game.t) =
   match Haiku.File_type.set ~type_:game_type g.path with
   | Ok () | Error (`Storage _) -> ()
 
-let installed (n : G.Game.native) = Sys.file_exists n.program
-
 (* Each native game installed has a file in Games' folder, as a console
    game has its ROM: a game's type and attributes, its program's icon and
    its package's name, so Tracker's Find and Spotty find it by its title
    and opening it plays it. The files of games no longer installed go. *)
-let publish_installed f (native : G.Game.t list) =
+let publish_installed f ~installed (native : G.Game.t list) =
   let wanted =
     List.filter_map
       (fun (g : G.Game.t) ->
@@ -155,8 +162,6 @@ let publish_installed f (native : G.Game.t list) =
       match Haiku.Attribute.copy ~from:n.program ~into:path "BEOS:ICON" with
       | Ok () | Error (`Storage _) -> ())
     wanted
-
-let alert text = Dialog.alert ~kind:Stop ~text ~buttons:[ ("OK", ()) ] ()
 
 (* The folder [from], its files and folders, copied into [into]. *)
 let rec copy_tree ~from ~into =
@@ -200,17 +205,46 @@ let contains ~sub text =
   in
   from 0
 
-(* A native game's package being installed or uninstalled. *)
-type changing = { package : string; change : Package_kit.change }
+(* Where a change of a package has got to. *)
+type stage =
+  | Checking  (** The repositories' checksums, fetched before anything. *)
+  | Downloading of float
+  | Applying
+
+(* A native game's or an emulator's package being installed or uninstalled. *)
+type changing = {
+  package : string;
+  title : string;
+  change : Package_kit.change;
+  stage : stage;
+}
 
 type model = {
   folders : folders;
+  web : Guitype_web.t;
   database : G.Database.t Lazy.t;
   library : G.Game.t list R.accessor;
   set_library : G.Game.t list R.setter;
   native : G.Game.t list R.accessor;
   set_native : G.Game.t list R.setter;
-  catalogue : string;  (** The folder the native games are read from. *)
+  repositories : Package_kit.repository list R.accessor;
+      (** The system's, with what each offers. *)
+  set_repositories : Package_kit.repository list R.setter;
+  repository : G.Repository.t R.accessor;  (** Sente's, among them or not. *)
+  set_repository : G.Repository.t R.setter;
+  packages : Package_kit.package list R.accessor;
+      (** What Sente's repository offers and what is installed: what an
+          emulator's side of the settings says of it. *)
+  set_packages : Package_kit.package list R.setter;
+  active : string list R.accessor;
+      (** The names of the packages installed. A game is installed when its
+          package is: its program may be another's, as Half-Life's is Xash3D's.
+      *)
+  set_active : string list R.setter;
+  emulators : G.Emulator.t list R.accessor;  (** Those installed. *)
+  set_emulators : G.Emulator.t list R.setter;
+  status : Repositories.status R.accessor;
+  set_status : Repositories.status R.setter;
   changing : changing option R.accessor;
   set_changing : changing option R.setter;
   fetched : int R.accessor;  (** Counts the pictures fetched, to show them. *)
@@ -226,8 +260,11 @@ let save m =
   with
   | Ok () -> ()
   | Error e ->
-      prerr_endline
-        ("Games could not keep its library: " ^ Haiku.error_to_string e)
+      Logging.warn (fun m ->
+          m "could not keep the library: %s" (Haiku.error_to_string e))
+
+let installed m (n : G.Game.native) =
+  List.exists (String.equal n.package) (R.get m.active)
 
 let display m g = G.Game_settings.display (R.get m.game_settings) g
 
@@ -240,8 +277,8 @@ let set_display m g display =
   with
   | Ok () -> ()
   | Error e ->
-      prerr_endline
-        ("Games could not keep its games' settings: " ^ Haiku.error_to_string e)
+      Logging.warn (fun m ->
+          m "could not keep the games' settings: %s" (Haiku.error_to_string e))
 
 let find m path =
   List.find_opt
@@ -293,30 +330,161 @@ let add_games m paths =
   end;
   found
 
-let read_catalogue f ~catalogue ~offered =
-  G.Catalogue.available ~offered
-    (G.Catalogue.read ~folder:catalogue ~programs:f.programs)
+(* Sente's repository's address for this system, which Games' package
+   carries as its build knew it. *)
+let own_repository f =
+  match
+    In_channel.with_open_bin
+      (Filename.concat f.data "repository")
+      In_channel.input_all
+  with
+  | text -> Some (String.trim text)
+  | exception Sys_error _ -> None
 
-(* The packages Sente's repository has for this computer, and no other's: one
-   of the same name elsewhere is not the game Games knows. *)
-let offered () =
-  match Eio_unix.run_in_systhread Package_kit.repositories with
-  | Ok repositories ->
-      List.concat_map
-        (fun (r : Package_kit.repository) ->
-          if String.equal r.name repository_name then
-            List.map (fun (p : Package_kit.package) -> p.name) r.packages
-          else [])
-        repositories
-  | Error e ->
-      prerr_endline
-        ("Games could not read what can be installed: "
-        ^ Package_kit.error_to_string e);
-      []
+(* Where Sente's repository is, enabled or disabled, and else where Games'
+   package says it is. *)
+let sente_url f (repositories : Package_kit.repository list) =
+  match
+    List.find_opt
+      (fun (r : Package_kit.repository) ->
+        String.equal r.name G.Repository.name)
+      repositories
+  with
+  | Some r -> Some r.base_url
+  | None -> (
+      match List.assoc_opt G.Repository.name (Repositories.known ()) with
+      | Some url -> Some url
+      | None -> own_repository f)
 
-let reload_native m =
-  let offered = offered () in
-  R.set m.set_native (read_catalogue m.folders ~catalogue:m.catalogue ~offered)
+(* Its catalogue is read where the repository is, when that is a folder on
+   this computer, and else from what Games fetched of it. *)
+let catalogue_folder f ~url =
+  match Option.bind url Package_kit.local_folder with
+  | Some folder -> Filename.concat folder "games"
+  | None -> Filename.concat f.cache "Catalogue"
+
+(* Everything Games knows of what is installed and what can be: the
+   repositories, Sente's catalogue, the packages and the emulators. *)
+let reload m =
+  let repositories, installed =
+    Eio_unix.run_in_systhread (fun () ->
+        (Package_kit.repositories (), Package_kit.installed ()))
+  in
+  let repositories =
+    match repositories with
+    | Ok repositories -> repositories
+    | Error e ->
+        Logging.warn (fun m ->
+            m "could not read the repositories: %s"
+              (Package_kit.error_to_string e));
+        []
+  in
+  let installed =
+    match installed with
+    | Ok installed -> installed
+    | Error e ->
+        Logging.warn (fun m ->
+            m "could not read what is installed: %s"
+              (Package_kit.error_to_string e));
+        []
+  in
+  let sente =
+    List.find_opt
+      (fun (r : Package_kit.repository) ->
+        String.equal r.name G.Repository.name)
+      repositories
+  in
+  let repository : G.Repository.t =
+    match sente with
+    | Some r ->
+        Enabled (List.map (fun (p : Package_kit.package) -> p.name) r.packages)
+    | None -> Disabled
+  in
+  let catalogue =
+    catalogue_folder m.folders ~url:(sente_url m.folders repositories)
+  in
+  R.set m.set_repositories repositories;
+  R.set m.set_repository repository;
+  R.set m.set_active
+    (List.map (fun (p : Package_kit.package) -> p.name) installed);
+  R.set m.set_packages
+    (installed
+    @ Option.fold ~none:[]
+        ~some:(fun (r : Package_kit.repository) -> r.packages)
+        sente);
+  R.set m.set_emulators (List.filter G.Emulator.installed G.Emulator.all);
+  R.set m.set_native
+    (G.Catalogue.available repository
+       (G.Catalogue.read ~folder:catalogue ~programs:m.folders.programs))
+
+(* What Sente's repository has now, fetched when it is not on this computer:
+   its catalogue, then its packages. *)
+let fetch m =
+  match sente_url m.folders (R.get m.repositories) with
+  | Some url when Option.is_none (Package_kit.local_folder url) -> (
+      match R.get m.repository with
+      | G.Repository.Disabled -> ()
+      | Enabled _ -> (
+          match
+            G.Catalogue.fetch m.web ~url
+              ~cache:(catalogue_folder m.folders ~url:None)
+          with
+          | Error (`Download why) ->
+              Logging.warn (fun m -> m "could not fetch the catalogue: %s" why)
+          | Ok () ->
+              (match Package_kit.refresh G.Repository.name with
+              | Ok () -> ()
+              | Error e ->
+                  Logging.warn (fun m ->
+                      m "could not refresh the repository %s: %s"
+                        G.Repository.name
+                        (Package_kit.error_to_string e)));
+              reload m))
+  | Some _ | None -> ()
+
+(* Work on the repositories, in its turn with installs, said while it is done;
+   what they offer is read again after, and fetched. A failure is told once
+   the turn is over. Let finish when its window closes: half done, a
+   repository could be in the system twice, or not at all. *)
+let repository_work m ~doing work =
+  match R.get m.status with
+  | Working _ -> ()
+  | Idle ->
+      R.set m.set_status (Working doing);
+      App.fork (fun () ->
+          let result = Eio.Cancel.protect work in
+          reload m;
+          R.set m.set_status Idle;
+          (match result with
+          | Ok () -> ()
+          | Error why -> Dialog.tell ~kind:Stop why);
+          fetch m)
+
+(* Sente's repository is added once, the first time Games runs without it:
+   Games is how its emulators and PC games come, whichever way Games came. A
+   repository the person disabled, or deleted since, is theirs to enable. *)
+let set_up_repository m ~set_up ~set_set_up =
+  let set_up_now () =
+    match set_set_up true with
+    | Ok () -> ()
+    | Error e ->
+        Logging.warn (fun m ->
+            m "could not keep that Sente's repository is set up: %s"
+              (Setting.error_to_string e))
+  in
+  match (R.get set_up, R.get m.repository, own_repository m.folders) with
+  | true, _, _ | false, _, None -> ()
+  | false, Enabled _, Some _ -> set_up_now ()
+  | false, Disabled, Some _
+    when List.mem_assoc G.Repository.name (Repositories.known ()) ->
+      set_up_now ()
+  | false, Disabled, Some url ->
+      set_up_now ();
+      repository_work m ~doing:"Adding Sente's repository…" (fun () ->
+          Result.map_error Package_kit.error_to_string
+            (Result.map
+               (fun (_name : string) -> ())
+               (Package_kit.add_repository url)))
 
 (* A console game: brought to the front if it runs, as each game runs
    once, or else started in a copy of the player of its own. *)
@@ -341,7 +509,7 @@ let play_console m (g : G.Game.t) (console : G.Console.t) =
     match started with
     | Ok () -> ()
     | Error why ->
-        alert
+        Dialog.tell ~kind:Stop
           (Printf.sprintf "Games could not start %s: %s" (G.Game.title g) why)
 
 (* A native game: started with its options for a window or full screen,
@@ -358,23 +526,39 @@ let launch m (g : G.Game.t) (n : G.Game.native) =
     match Program.start ~arguments n.program with
     | Ok () -> ()
     | Error e ->
-        alert
+        Dialog.tell ~kind:Stop
           (Printf.sprintf "Games could not start %s: %s" (G.Game.title g)
              (Program.error_to_string e))
 
-(* A native game's package installed from Sente's repository, or
-   uninstalled, one at a time: whether it was. *)
-let change m (g : G.Game.t) (n : G.Game.native) change ~confirm =
-  match R.get m.changing with
-  | Some _ -> false
-  | None -> (
-      R.set m.set_changing (Some { package = n.package; change });
+(* A native game's or an emulator's package installed from Sente's
+   repository, or uninstalled, one at a time and in turn with the
+   repositories' work: whether it was. Called from a fiber of its own, as
+   [App.fork] makes one: a click's handler shows nothing it changes until it
+   returns. *)
+let change m ~package ~title change ~confirm =
+  let at stage =
+    R.set m.set_changing (Some { package; title; change; stage })
+  in
+  match (R.get m.changing, R.get m.status) with
+  | Some _, _ | None, Working _ -> false
+  | None, Idle -> (
+      at
+        (match change with
+        | Install | Update -> Checking
+        | Uninstall -> Applying);
       let result =
-        Package_kit.change change [ n.package ] ~confirm ~on_progress:(fun _ ->
-            ())
+        Package_kit.change change [ package ] ~confirm ~on_progress:(function
+          | Downloading { package = file; fraction } ->
+              (* The checksums are fetched as packages are, under their own
+                 names. *)
+              at
+                (if String.ends_with ~suffix:".hpkg" file then
+                   Downloading fraction
+                 else Checking)
+          | Applying -> at Applying)
       in
       R.set m.set_changing None;
-      reload_native m;
+      reload m;
       match result with
       | Ok () -> true
       | Error `Declined -> false
@@ -385,19 +569,84 @@ let change m (g : G.Game.t) (n : G.Game.native) change ~confirm =
             | Uninstall -> "uninstall"
             | Update -> "update"
           in
-          alert
-            (Printf.sprintf "Games could not %s %s.\n\n%s" verb (G.Game.title g)
-               why);
+          Dialog.tell ~kind:Stop
+            (Printf.sprintf "Games could not %s %s.\n\n%s" verb title why);
           false)
 
-let install m g n =
-  ignore (change m g n Install ~confirm:(fun _ -> true) : bool)
+(* What a window's foot says is going on: only an install has a bar, empty
+   until it downloads and full once it has. *)
+let going_on m : Views.Foot.going_on option =
+  match (R.get m.changing, R.get m.status) with
+  | Some { title; change = Uninstall; _ }, _ ->
+      Some { doing = "Uninstalling " ^ title; part = None }
+  | Some { title; change = Install | Update; stage; _ }, _ ->
+      Some
+        (match stage with
+        | Checking -> { doing = "Checking the repositories"; part = Some 0. }
+        | Downloading part ->
+            { doing = "Downloading " ^ title; part = Some part }
+        | Applying -> { doing = "Installing " ^ title; part = Some 1. })
+  | None, Working doing -> Some { doing; part = None }
+  | None, Idle -> None
+
+let install m ~package ~title =
+  App.fork (fun () ->
+      ignore (change m ~package ~title Install ~confirm:(fun _ -> true) : bool))
+
+(* What Sente's repository cannot give says why: disabled, which the person
+   can change, or without it for this computer. *)
+let unavailable m ~what =
+  Dialog.tell ~kind:Info
+    (match R.get m.repository with
+    | G.Repository.Disabled ->
+        Printf.sprintf
+          "%s is installed from Sente's repository, which is disabled. Enable \
+           it in Repositories…, in the Games menu."
+          what
+    | Enabled _ ->
+        Printf.sprintf "Sente's repository has no %s for this computer." what)
+
+(* A console game whose emulator is not installed: asked for, installed from
+   Sente's repository, as a native game is, and the game played. *)
+let install_emulator m (g : G.Game.t) (console : G.Console.t) =
+  App.fork @@ fun () ->
+  let emulator = console.emulator in
+  if not (G.Repository.offers (R.get m.repository) emulator.package) then
+    unavailable m ~what:emulator.name
+  else
+    let text =
+      Printf.sprintf "%s games are played by %s, which is not installed."
+        console.name emulator.name
+    in
+    if
+      Dialog.alert ~text ~buttons:[ ("Cancel", false); ("Install", true) ] ()
+      && change m ~package:emulator.package ~title:emulator.name Install
+           ~confirm:(fun _ -> true)
+    then play_console m g console
+
+let uninstall_emulator m (e : G.Emulator.t) =
+  App.fork @@ fun () ->
+  let consoles = G.Console.names (G.Console.of_emulator e) in
+  let text =
+    Printf.sprintf
+      "Uninstall %s?\n\n\
+       Your %s games stay in the library, with their saves, and play again \
+       once it is installed."
+      e.name consoles
+  in
+  if Dialog.alert ~text ~buttons:[ ("Cancel", false); ("Uninstall", true) ] ()
+  then
+    ignore
+      (change m ~package:e.package ~title:e.name Uninstall ~confirm:(fun _ ->
+           true)
+        : bool)
 
 (* What an uninstall does with the original game's files and the saves
    among them, which are the user's, not the package's. *)
 type uninstall = Cancel | Trash_files | Keep_files
 
 let uninstall m (g : G.Game.t) (n : G.Game.native) =
+  App.fork @@ fun () ->
   let title = G.Game.title g in
   (* Files another installed game plays with, as Counter-Strike does with
      Half-Life's, are kept without asking. *)
@@ -407,7 +656,7 @@ let uninstall m (g : G.Game.t) (n : G.Game.native) =
         match other.kind with
         | Native o ->
             (not (String.equal o.package n.package))
-            && installed o
+            && installed m o
             && Option.equal String.equal o.data (Some data)
         | Console _ -> false)
       (R.get m.native)
@@ -458,22 +707,24 @@ let uninstall m (g : G.Game.t) (n : G.Game.native) =
           ()
   in
   if Program.activate n.signature then
-    alert
+    Dialog.tell ~kind:Stop
       (Printf.sprintf "%s is running: quit it before uninstalling it." title)
   else
     match answer () with
     | Cancel -> ()
     | (Trash_files | Keep_files) as answer -> (
-        let uninstalled = change m g n Uninstall ~confirm in
+        let uninstalled =
+          change m ~package:n.package ~title Uninstall ~confirm
+        in
         match (uninstalled, answer, files) with
         | true, Trash_files, Some folder -> (
-            match Haiku.Trash.move folder with
+            match Files.trash folder with
             | Ok () -> ()
             | Error e ->
-                alert
+                Dialog.tell ~kind:Stop
                   (Printf.sprintf
                      "Games could not move the files of %s to the Trash: %s"
-                     title (Haiku.error_to_string e)))
+                     title (Files.error_to_string e)))
         | (true | false), (Cancel | Trash_files | Keep_files), (Some _ | None)
           ->
             ())
@@ -494,7 +745,7 @@ let ask_for_files m (g : G.Game.t) (n : G.Game.native) ~data ~check =
     match Dialog.choose_folder ~title:("The folder of " ^ title) () with
     | None -> ()
     | Some from when not (has_file from check) ->
-        alert
+        Dialog.tell ~kind:Stop
           (Printf.sprintf "%s has no %s: choose the folder %s is installed in."
              (Filename.basename from) check title)
     | Some from -> (
@@ -502,14 +753,19 @@ let ask_for_files m (g : G.Game.t) (n : G.Game.native) ~data ~check =
         match Eio_unix.run_in_systhread (fun () -> copy_tree ~from ~into) with
         | () -> launch m g n
         | exception Sys_error why ->
-            alert
+            Dialog.tell ~kind:Stop
               (Printf.sprintf "Games could not copy the files of %s: %s" title
                  why))
 
 let play m (g : G.Game.t) =
   match g.kind with
+  | Console { console; _ } when not (G.Emulator.installed console.emulator) ->
+      install_emulator m g console
   | Console { console; _ } -> play_console m g console
-  | Native n when not (installed n) -> install m g n
+  | Native n when not (installed m n) ->
+      if G.Repository.offers (R.get m.repository) n.package then
+        install m ~package:n.package ~title:(G.Game.title g)
+      else unavailable m ~what:(G.Game.title g)
   | Native ({ data = Some data; data_check = Some check; _ } as n)
     when not (has_file (Filename.concat m.folders.games data) check) ->
       ask_for_files m g n ~data ~check
@@ -526,11 +782,11 @@ let show_in_tracker m (g : G.Game.t) =
         Filename.concat m.folders.games data
     | Native n -> n.program
   in
-  match Haiku.Tracker.show path with
+  match Files.reveal path with
   | Ok () -> ()
   | Error e ->
-      prerr_endline
-        ("Games could not show " ^ path ^ ": " ^ Haiku.error_to_string e)
+      Logging.warn (fun m ->
+          m "could not show %s: %s" path (Files.error_to_string e))
 
 (* A console game out of the library, and its file into the Trash, which can
    put it back. *)
@@ -539,16 +795,31 @@ let move_to_trash m (g : G.Game.t) =
     (List.filter (fun (other : G.Game.t) ->
          not (String.equal other.path g.path)));
   save m;
-  match Haiku.Trash.move g.path with
+  match Files.trash g.path with
   | Ok () -> ()
   | Error e ->
-      prerr_endline
-        ("Games could not move " ^ g.path ^ " to the Trash: "
-       ^ Haiku.error_to_string e)
+      Logging.warn (fun m ->
+          m "could not move %s to the Trash: %s" g.path
+            (Files.error_to_string e))
 
-(* The player's Controls window, brought to the front when it is open. *)
+(* The player's Controls window, one for every console: when it is open, it is
+   brought to the front and turned to the console asked for. *)
 let controls m ~console =
-  if not (Program.activate player_signature) then
+  if Program.activate player_signature then
+    Option.iter
+      (fun (c : G.Console.t) ->
+        App.fork (fun () ->
+            match
+              Program.send player_signature ~name:"ctls"
+                [ ("system", Message.String c.id) ]
+            with
+            | Ok () -> ()
+            | Error e ->
+                Logging.warn (fun m ->
+                    m "could not show the controls of %s: %s" c.id
+                      (Program.delivery_to_string e))))
+      console
+  else
     let arguments =
       "--controls"
       :: Option.fold ~none:[] ~some:(fun (c : G.Console.t) -> [ c.id ]) console
@@ -556,7 +827,8 @@ let controls m ~console =
     match Program.start ~arguments (player m.folders) with
     | Ok () -> ()
     | Error e ->
-        alert ("Games could not open its controls: " ^ Program.error_to_string e)
+        Dialog.tell ~kind:Stop
+          ("Games could not open its controls: " ^ Program.error_to_string e)
 
 let picture (n : G.Game.native) (g : G.Game.t) name =
   if List.mem name n.pictures then Some (Filename.concat g.path name) else None
@@ -586,7 +858,7 @@ let fetch_thumbnails m wanted =
         end
         else
           match
-            G.Thumbnail.fetch
+            G.Thumbnail.fetch m.web
               ~url:(G.Thumbnail.url console kind ~name:g.name)
               file
           with
@@ -606,11 +878,39 @@ let same_source a b =
   | Console a, Console b -> G.Console.equal a b
   | (All | Console _ | Native), _ -> false
 
-(* Where the library is: the games shown, and a game's page or none. *)
+(* Where the library is: what is shown, and a game's page, by its path, or
+   none. *)
 type place = { source : source; page : string option }
 
 let same_place a b =
   same_source a.source b.source && Option.equal String.equal a.page b.page
+
+let has_emulator m e = List.exists (G.Emulator.equal e) (R.get m.emulators)
+
+(* The package a game needs installed before it plays, and what it is called:
+   a native game's own, or a console game's emulator. *)
+let needs m (g : G.Game.t) =
+  match g.kind with
+  | Console { console = { emulator; _ }; _ } when not (has_emulator m emulator)
+    ->
+      Some (emulator.package, emulator.name)
+  | Native n when not (installed m n) -> Some (n.package, G.Game.title g)
+  | Console _ | Native _ -> None
+
+let installable m package = G.Repository.offers (R.get m.repository) package
+
+(* What a page says of a package that is not installed: what it is, while it
+   can be installed, and else why it cannot. *)
+let not_installed m package ~text =
+  if installable m package then text
+  else
+    match R.get m.repository with
+    | G.Repository.Disabled -> "Sente's repository is disabled"
+    | Enabled _ -> "Not in Sente's repository"
+
+(* What Install does: the package a game needs, installed. *)
+let install_needed m (g : G.Game.t) =
+  Option.iter (fun (package, title) -> install m ~package ~title) (needs m g)
 
 (* The database parts a game's genres with commas, the catalogue with
    semicolons. *)
@@ -664,25 +964,38 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
       (fun (c : G.Console.t) -> data_file ("controllers/" ^ c.id ^ ".png"))
       (console ())
   in
+  let needed () = Option.bind (R.get game) (needs m) in
+  (* What is being installed or uninstalled for it: its package, or the
+     emulator it needs. *)
   let changing () =
-    match (native (), R.get m.changing) with
-    | Some n, Some c when String.equal n.package c.package -> Some c.change
+    let package =
+      match (needed (), native ()) with
+      | Some (package, _), _ | None, Some { package; _ } -> Some package
+      | None, None -> None
+    in
+    match (package, R.get m.changing) with
+    | Some p, Some c when String.equal p c.package -> Some c
     | (Some _ | None), _ -> None
   in
   let busy () = Option.is_some (changing ()) in
   let removable () =
     match R.get game with
-    | Some { kind = Native n; _ } -> installed n
+    | Some { kind = Native n; _ } -> installed m n
     | Some { kind = Console _; _ } -> true
     | None -> false
   in
   let state () =
-    match (changing (), native (), R.get game) with
-    | Some Package_kit.Uninstall, _, _ -> "Uninstalling…"
-    | Some (Install | Update), _, _ -> "Installing…"
-    | None, Some n, _ when not (installed n) -> "Not installed"
-    | None, Some _, _ | None, None, None -> ""
-    | None, None, Some g ->
+    match (native (), R.get game) with
+    | _, _ when busy () -> ""
+    | _, _ when Option.is_some (needed ()) -> (
+        match (needed (), console ()) with
+        | Some (package, _), Some c ->
+            not_installed m package ~text:("Needs " ^ c.emulator.name)
+        | Some (package, _), None ->
+            not_installed m package ~text:"Not installed"
+        | None, (Some _ | None) -> "")
+    | Some _, _ | None, None -> ""
+    | None, Some g ->
         let last =
           match Haiku.Attribute.read ~name:"Game:Played" g.path with
           | Some (Time t) -> Some t
@@ -732,11 +1045,13 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
     <Column margin=Window_spacing>
       <Row>
         <Button
-          enabled=(not (busy ()))
+          enabled=((not (busy ()))
+                  &&
+                  match needed () with
+                  | Some (package, _) -> installable m package
+                  | None -> true)
           on_click=(fun () -> Option.iter on_play (R.get game))>
-          (match native () with
-          | Some n when not (installed n) -> "Install"
-          | Some _ | None -> "Play")
+          (match needed () with Some _ -> "Install" | None -> "Play")
         </Button>
         <Show when_=(removable ())>
           (fun () ->
@@ -807,34 +1122,161 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
     </Column>
   </Scroll>
 
+(* Games' settings, laid out as its library is: every emulator Games
+   supports on the left, as Haiku's Input lists its devices, and the one
+   chosen on the right as Bento shows a package, then its consoles'
+   controllers as Bento's cards, three across at most, which is as wide as
+   the window grows. A controller's card opens the player's Controls for it
+   until guitype reads game pads. *)
+let settings_window m ~emulator ~set_emulator ~close =
+  let data_file name = Filename.concat m.folders.data name in
+  let console_icon ~suffix (e : G.Emulator.t) =
+    match G.Console.of_emulator e with
+    | c :: _ -> Icon.Picture (data_file ("consoles/" ^ c.id ^ suffix ^ ".png"))
+    | [] -> Icon.File (player m.folders)
+  in
+  let lines () =
+    Sidebar.Heading "Emulators"
+    :: List.map
+         (fun (e : G.Emulator.t) ->
+           Sidebar.Entry
+             { icon = console_icon ~suffix:"" e; text = e.name; value = e })
+         G.Emulator.all
+  in
+  let e () = (R.get emulator : G.Emulator.t) in
+  let consoles () = G.Console.of_emulator (e ()) in
+  let package () =
+    List.find_opt
+      (fun (p : Package_kit.package) -> String.equal p.name (e ()).package)
+      (R.get m.packages)
+  in
+  let given f =
+    match Option.fold ~none:[] ~some:f (package ()) with
+    | [] -> "Not given"
+    | items -> String.concat ", " items
+  in
+  let changing () =
+    match R.get m.changing with
+    | Some c when String.equal c.package (e ()).package -> Some c
+    | Some _ | None -> None
+  in
+  let is_installed () = has_emulator m (e ()) in
+  (* Beside its button: why it cannot be installed. *)
+  let state () =
+    if
+      Option.is_some (changing ())
+      || is_installed ()
+      || installable m (e ()).package
+    then ""
+    else not_installed m (e ()).package ~text:""
+  in
+  let on_click () =
+    if is_installed () then uninstall_emulator m (e ())
+    else install m ~package:(e ()).package ~title:(e ()).name
+  in
+  let controller console =
+    let c () = (R.get console : G.Console.t) in
+    <Tile
+      icon=(Icon.Picture (data_file ("controllers/" ^ (c ()).id ^ ".png")))
+      on_click=(fun () -> controls m ~console:(Some (c ())))>
+      <Tile.Name>((c ()).name ^ " controller")</Tile.Name>
+      <Tile.Text>"Players 1 and 2"</Tile.Text>
+      <Tile.Text>"Keyboard or game pad"</Tile.Text>
+    </Tile>
+  in
+  <Window
+    title="Games settings"
+    size=(64., 36.)
+    document=true
+    margin=No_spacing
+    shortcuts=[ (Key.Escape, close) ]
+    on_close=close>
+    <Row spacing=No_spacing>
+      <Sidebar
+        lines=(lines ())
+        selected=(fun s -> G.Emulator.equal s (e ()))
+        on_select=(R.set set_emulator)
+      />
+      <Separator />
+      <Column spacing=No_spacing>
+        <Scroll border=false>
+          <Banner
+            background=(Some (data_file "background.jpg"))
+            icon=(Some (console_icon ~suffix:"-large" (e ())))>
+            (e ()).name
+          </Banner>
+          <Column margin=Window_spacing spacing=(Ems 1.)>
+            <Row>
+              <Label>("Plays " ^ G.Console.names (consoles ()))</Label>
+              <Label align=Right>(state ())</Label>
+              <Button
+                enabled=(Option.is_none (changing ())
+                        && (is_installed () || installable m (e ()).package))
+                on_click>
+                (if is_installed () then "Uninstall" else "Install")
+              </Button>
+            </Row>
+            <Separator />
+            <Row spacing=(Ems 2.5)>
+              <Column>
+                <Paragraph>
+                  (match package () with
+                  | Some { description = ""; _ } | None -> (e ()).credit
+                  | Some { description; _ } -> description)
+                </Paragraph>
+                <Glue />
+              </Column>
+              <Details>
+                <Details.Item name="Version">
+                  (match package () with
+                  | Some p when is_installed () -> p.version
+                  | Some _ | None -> "Not installed")
+                </Details.Item>
+                <Details.Item name="Licence">
+                  (given (fun p -> p.licenses))
+                </Details.Item>
+                <Details.Item name="Made by">
+                  (given (fun p -> p.copyrights))
+                </Details.Item>
+                <Details.Item name="Repository">
+                  (if installable m (e ()).package then G.Repository.name
+                   else "Not offered")
+                </Details.Item>
+              </Details>
+            </Row>
+            <Heading>"Controllers"</Heading>
+            <For
+              layout=(Bounded_grid { width = 18.; most_columns = 3 })
+              key=(fun (c : G.Console.t) -> c.id)
+              each=(consoles ())>
+              controller
+            </For>
+          </Column>
+        </Scroll>
+        <Views.Foot going_on=(going_on m) />
+      </Column>
+    </Row>
+  </Window>
+
 let games m =
-  let place, set_place = R.create_signal { source = All; page = None } in
-  let behind, set_behind = R.create_signal [] in
-  let ahead, set_ahead = R.create_signal [] in
-  let go next =
-    if not (same_place next (R.get place)) then begin
-      R.update set_behind (List.cons (R.get place));
-      R.set set_ahead [];
-      R.set set_place next
-    end
+  let places, set_places =
+    R.create_signal (G.History.make { source = All; page = None })
   in
-  let step ~from ~set_from ~onto =
-    match R.get from with
-    | [] -> ()
-    | next :: rest ->
-        R.set set_from rest;
-        R.update onto (List.cons (R.get place));
-        R.set set_place next
+  let place () = G.History.now (R.get places) in
+  let go next = R.update set_places (G.History.go ~equal:same_place next) in
+  let back () =
+    Option.iter (R.set set_places) (G.History.back (R.get places))
   in
-  let back () = step ~from:behind ~set_from:set_behind ~onto:set_ahead in
-  let forward () = step ~from:ahead ~set_from:set_ahead ~onto:set_behind in
+  let forward () =
+    Option.iter (R.set set_places) (G.History.forward (R.get places))
+  in
   let query, set_query = R.create_signal "" in
   (* Typing searches the games shown, and shows them. *)
   let on_search text =
     R.set set_query text;
-    R.update set_place (fun p -> { p with page = None })
+    R.update set_places (G.History.change (fun p -> { p with page = None }))
   in
-  let source () = (R.get place).source in
+  let source () = (place ()).source in
   let of_console console =
     List.filter
       (fun (g : G.Game.t) ->
@@ -894,7 +1336,8 @@ let games m =
               picture = picture n g "cover.jpg";
               icon = None;
               note = "";
-              caption = caption (if installed n then "PC" else "Not installed");
+              caption =
+                caption (if installed m n then "PC" else "Not installed");
             })
       (R.get shown)
   in
@@ -914,13 +1357,22 @@ let games m =
             "Drag them here from Tracker, or choose Add game files… in the \
              Library menu.";
         }
-    | "", Native ->
-        {
-          title = "No PC games";
-          hint =
-            "Games offers the PC games of Sente's package repository, which \
-             this computer has not added or cannot reach.";
-        }
+    | "", Native -> (
+        match R.get m.repository with
+        | G.Repository.Disabled ->
+            {
+              title = "No PC games";
+              hint =
+                "Games offers the PC games of Sente's repository, which is \
+                 disabled: enable it in Repositories….";
+            }
+        | Enabled _ ->
+            {
+              title = "No PC games";
+              hint =
+                "Games offers the PC games of Sente's repository, which this \
+                 computer cannot reach.";
+            })
     | words, source ->
         let kind =
           match source with
@@ -935,9 +1387,7 @@ let games m =
               kind words;
         }
   in
-  let page =
-    R.create_memo (fun () -> Option.bind (R.get place).page (find m))
-  in
+  let page = R.create_memo (fun () -> Option.bind (place ()).page (find m)) in
   (* A console game's pictures, fetched when its page opens. *)
   R.create_effect (fun () ->
       match R.get page with
@@ -955,19 +1405,46 @@ let games m =
     | Some g -> Some g
     | None -> Option.bind (R.get selected) (find m)
   in
-  let on_play g = play m g in
+  let on_play (g : G.Game.t) =
+    match needs m g with Some _ -> install_needed m g | None -> play m g
+  in
   let remove (g : G.Game.t) =
     match g.kind with
-    | Native n -> if installed n then uninstall m g n
-    | Console _ -> (
-        move_to_trash m g;
-        match (R.get place).page with Some _ -> back () | None -> ())
+    | Native n -> if installed m n then uninstall m g n
+    | Console _ -> move_to_trash m g
   in
   let add () =
     match Dialog.open_files ~title:"Add game files" ~button:"Add" () with
     | [] -> ()
     | paths -> ignore (add_games m paths : G.Game.t list)
   in
+  (* A console is in the library while its emulator is installed, as a
+     device's games are; the emulators are installed from Games' settings. *)
+  let playable_console (c : G.Console.t) = has_emulator m c.emulator in
+  (* A console's games close as its emulator goes, and a game's page as the
+     game does: its file in the Trash, or its package uninstalled and not in
+     Sente's repository. *)
+  R.create_effect (fun () ->
+      let games = R.get m.library @ R.get m.native in
+      let emulators = R.get m.emulators in
+      let listed = function
+        | All | Native -> true
+        | Console (c : G.Console.t) ->
+            List.exists (G.Emulator.equal c.emulator) emulators
+      in
+      let there p =
+        listed p.source
+        && Option.fold ~none:true
+             ~some:(fun path ->
+               List.exists
+                 (fun (g : G.Game.t) -> String.equal g.path path)
+                 games)
+             p.page
+      in
+      let instead p =
+        { source = (if listed p.source then p.source else All); page = None }
+      in
+      R.update set_places (G.History.keep ~equal:same_place ~there ~instead));
   let lines () =
     let picture name = Icon.Picture (Filename.concat m.folders.data name) in
     let entry icon name games value =
@@ -982,7 +1459,7 @@ let games m =
         }
     in
     Sidebar.Heading "Library"
-    :: entry (Icon.File Sys.executable_name) "All games"
+    :: entry (Icon.File program) "All games"
          (R.get m.library @ R.get m.native)
          All
     :: List.map
@@ -990,7 +1467,7 @@ let games m =
            entry
              (picture ("consoles/" ^ c.id ^ ".png"))
              c.name (of_console c) (Console c))
-         G.Console.all
+         (List.filter playable_console G.Console.all)
     @ [ entry (picture "native.hvif") "PC games" (R.get m.native) Native ]
   in
   let search =
@@ -998,11 +1475,11 @@ let games m =
       <Text_field label="Search:" text=(R.get query) on_change=on_search />
     </Frame>
   in
-  let has list () = match R.get list with [] -> false | _ :: _ -> true in
+  let can step () = Option.is_some (step (R.get places)) in
   let toolbar =
     <Navigator>
-      <Navigator.Back enabled=(has behind ()) on_click=back />
-      <Navigator.Forward enabled=(has ahead ()) on_click=forward />
+      <Navigator.Back enabled=(can G.History.back ()) on_click=back />
+      <Navigator.Forward enabled=(can G.History.forward ()) on_click=forward />
       <Glue />
       search
     </Navigator>
@@ -1010,37 +1487,44 @@ let games m =
   let on_current f () = Option.iter f (current ()) in
   let on_disk () =
     match current () with
-    | Some { kind = Native n; _ } -> installed n
+    | Some { kind = Native n; _ } -> installed m n
     | Some { kind = Console _; _ } -> true
     | None -> false
   in
+  let playable () =
+    match current () with Some g -> Option.is_none (needs m g) | None -> false
+  in
+  (* What Install installs: what the game shown needs, while Sente's
+     repository offers it. *)
+  let to_install () =
+    Option.bind (current ()) (fun g -> Option.map fst (needs m g))
+  in
+  let install_current () = Option.iter (install_needed m) (current ()) in
+  let remove_current () = Option.iter remove (current ()) in
   let shortcuts =
     [
-      (Window.Escape, back);
-      (Command Left_arrow, back);
-      (Command Right_arrow, forward);
+      (Key.Escape, back);
+      (Command Left, back);
+      (Command Right, forward);
       (Command (Char 'f'), fun () -> View.focus search);
       (Command (Char 'o'), add);
-      (Command (Char 't'), on_current remove);
+      (Command (Char 't'), remove_current);
     ]
-  in
-  let to_install () =
-    match current () with
-    | Some { kind = Native n; _ } -> not (installed n)
-    | Some { kind = Console _; _ } | None -> false
   in
   (* As Bento's Package menu: what the thing shown is for, then its
      coming and going, then the rest. *)
   let library_menu =
     <Menu title="Library">
-      <Menu.Item enabled=(on_disk ()) on_click=(on_current on_play)>
+      <Menu.Item enabled=(playable ()) on_click=(on_current on_play)>
         "Play"
       </Menu.Item>
       <Menu.Separator />
-      <Menu.Item enabled=(to_install ()) on_click=(on_current on_play)>
+      <Menu.Item
+        enabled=(Option.fold ~none:false ~some:(installable m) (to_install ()))
+        on_click=install_current>
         "Install"
       </Menu.Item>
-      <Menu.Item enabled=(on_disk ()) on_click=(on_current remove)>
+      <Menu.Item enabled=(on_disk ()) on_click=remove_current>
         (removal (current ()))
       </Menu.Item>
       <Menu.Separator />
@@ -1057,24 +1541,42 @@ let games m =
       selected=(fun path ->
                  Option.equal String.equal (Some path) (R.get selected))
       on_select=(R.set set_selected)
-      on_open=(fun path -> go { (R.get place) with page = Some path })
-      on_delete=(fun path -> Option.iter remove (find m path))
+      on_open=(fun value -> go { (place ()) with page = Some value })
+      on_delete=(fun value -> Option.iter remove (find m value))
       empty=(empty ())
     />
   in
   let page_view = game_page m ~game:page ~on_play ~on_remove:remove in
+  let repositories_shown, set_repositories_shown = R.create_signal false in
+  let settings_shown, set_settings_shown = R.create_signal false in
+  let settings_emulator, set_settings_emulator =
+    R.create_signal G.Emulator.genesis_plus_gx
+  in
+  (* Kept from growing wider, so that a library's tiles and a game's page
+     hold together on a wide screen, as Bento's do. *)
   <Window
     size=(60., 40.)
+    document=true
     margin=No_spacing
     toolbar
     shortcuts
     menus=[ library_menu ]
     on_settings=(fun () ->
-                  controls m
-                    ~console:
-                      (match source () with
-                      | Console c -> Some c
-                      | All | Native -> None))
+                  (* Opened on a console, it shows that console's emulator. *)
+                  (match source () with
+                  | Console c -> R.set set_settings_emulator c.emulator
+                  | All | Native -> ());
+                  if R.get settings_shown then Window.to_front settings_shown
+                  else R.set set_settings_shown true)
+    program_menu=[
+                   <Menu.Item
+                     on_click=(fun () ->
+                                  if R.get repositories_shown then
+                                    Window.to_front repositories_shown
+                                  else R.set set_repositories_shown true)>
+                     "Repositories…"
+                   </Menu.Item>;
+                 ]
     on_drop=(fun paths -> ignore (add_games m paths : G.Game.t list))
     title="Games"
     on_close=App.quit>
@@ -1085,68 +1587,64 @@ let games m =
         on_select=(fun source -> go { source; page = None })
       />
       <Separator />
-      <Pages shown=(match R.get page with None -> 0 | Some _ -> 1)>
-        grid page_view
-      </Pages>
+      <Column spacing=No_spacing>
+        <Pages shown=(match (place ()).page with None -> 0 | Some _ -> 1)>
+          grid page_view
+        </Pages>
+        <Views.Foot going_on=(going_on m) />
+      </Column>
     </Row>
-  </Window>
+  </Window>;
+  Window.while_ repositories_shown (fun () ->
+      Repositories.window ~repositories:m.repositories ~status:m.status
+        ~work:(repository_work m) ~close:(fun () ->
+          R.set set_repositories_shown false));
+  Window.while_ settings_shown (fun () ->
+      settings_window m ~emulator:settings_emulator
+        ~set_emulator:set_settings_emulator ~close:(fun () ->
+          R.set set_settings_shown false))
 
 let () =
+  Log.setup ();
   (* Before Games' folders are made, which would say it has them already. *)
   (match
      G.Cartridge.move
        {
-         settings = Haiku.Folder.find Settings;
-         data = Haiku.Folder.find Data;
-         cache = Haiku.Folder.find Cache;
+         settings = Files.folder Settings;
+         data = Files.folder Data;
+         cache = Files.folder Cache;
        }
        ~game_type
    with
   | Ok () -> ()
   | Error e ->
-      prerr_endline
-        ("Games could not take over Cartridge's files: "
-       ^ Haiku.error_to_string e));
+      Logging.warn (fun m ->
+          m "could not take over Cartridge's files: %s"
+            (Haiku.error_to_string e)));
   let f = folders () in
-  Eio_main.run @@ fun _env ->
+  Eio_main.run @@ fun env ->
+  Eio.Switch.run @@ fun sw ->
   let library, moved = load_library f in
-  let repository =
-    Option.bind
-      (match
-         In_channel.with_open_bin
-           ("/boot/system/settings/package-repositories/" ^ repository_name)
-           In_channel.input_all
-       with
-      | text -> Some text
-      | exception Sys_error _ -> None)
-      G.Catalogue.base_url
+  let credit (e : G.Emulator.t) =
+    Printf.sprintf "%s games are played by %s, %s"
+      (G.Console.names (G.Console.of_emulator e))
+      e.name e.credit
   in
-  let local = Option.bind repository Package_kit.local_folder in
-  let catalogue =
-    match local with
-    | Some folder -> Filename.concat folder "games"
-    | None -> Filename.concat f.cache "Catalogue"
-  in
-  let native = read_catalogue f ~catalogue ~offered:(offered ()) in
   let about =
     {
       App.name = "Games";
-      version = "0.4";
+      version = "0.4.0";
       description =
-        "Your console and PC games, played from their covers.\n\n\
-         Mega Drive, Master System and Game Gear games are played by Genesis \
-         Plus GX, \u{a9} 1998\u{2013}2003 Charles MacDonald, 2007\u{2013}2026 \
-         Eke-Eke, under its own licence, which forbids commercial use.\n\n\
-         NES games are played by FCEUmm, \u{a9} Xodnizel, CaH4e3 and the FCEU \
-         and libretro teams, under the GNU GPL, version 2.\n\n\
-         Nintendo 64 games are played by Mupen64Plus-Next, \u{a9} Hacktarux, \
-         richard42g and the Mupen64Plus and libretro teams, under the GNU GPL, \
-         version 2, with the pictures of GLideN64, \u{a9} Sergey Lipskiy and \
-         its contributors, and of Angrylion, \u{a9} Angrylion, ata4 and its \
-         contributors.";
+        String.concat "\n\n"
+          ("Your console and PC games, played from their covers."
+          :: List.map credit G.Emulator.all);
       maker = "Sente";
       since = 2026;
     }
+  in
+  let mono_clock = Eio.Stdenv.mono_clock env in
+  let web =
+    Guitype_web.create ~sw ~net:(Eio.Stdenv.net env) ~mono_clock ~about
   in
   App.main ~id:signature ~about (fun () ->
       (match
@@ -1156,10 +1654,17 @@ let () =
        with
       | Ok () -> ()
       | Error e ->
-          prerr_endline
-            ("Games could not install its file type: " ^ Haiku.error_to_string e));
+          Logging.warn (fun m ->
+              m "could not install the games' file type: %s"
+                (Haiku.error_to_string e)));
       let library, set_library = R.create_signal library in
-      let native, set_native = R.create_signal native in
+      let native, set_native = R.create_signal [] in
+      let repositories, set_repositories = R.create_signal [] in
+      let repository, set_repository = R.create_signal G.Repository.Disabled in
+      let packages, set_packages = R.create_signal [] in
+      let active, set_active = R.create_signal [] in
+      let emulators, set_emulators = R.create_signal [] in
+      let status, set_status = R.create_signal Repositories.Idle in
       let changing, set_changing = R.create_signal None in
       let fetched, set_fetched = R.create_signal 0 in
       let game_settings, set_game_settings =
@@ -1171,12 +1676,24 @@ let () =
       let m =
         {
           folders = f;
+          web;
           database = lazy (G.Database.load (Filename.concat f.data "games.tsv"));
           library;
           set_library;
           native;
           set_native;
-          catalogue;
+          repositories;
+          set_repositories;
+          repository;
+          set_repository;
+          packages;
+          set_packages;
+          active;
+          set_active;
+          emulators;
+          set_emulators;
+          status;
+          set_status;
           changing;
           set_changing;
           fetched;
@@ -1185,6 +1702,7 @@ let () =
           set_game_settings;
         }
       in
+      reload m;
       App.on_open (fun paths ->
           (* A native game's file plays its game; any other is added
                to the library first, if it is a game. *)
@@ -1205,10 +1723,11 @@ let () =
               match add_games m paths with
               | g :: _ -> play m g
               | [] ->
-                  alert
+                  Dialog.tell ~kind:Stop
                     (Printf.sprintf "%s is not a game Games plays."
                        (String.concat ", " (List.map Filename.basename paths)))));
-      R.create_effect (fun () -> publish_installed f (R.get native));
+      R.create_effect (fun () ->
+          publish_installed f ~installed:(installed m) (R.get native));
       (* The covers fetched before Games made them its games' thumbnails. *)
       let covered = R.get library in
       App.fork (fun () ->
@@ -1225,19 +1744,61 @@ let () =
       if moved then save m;
       (* What the repository has as this computer knows it shows at once, and
          what it has now once that is fetched. *)
-      (match (repository, local) with
-      | Some url, None ->
-          App.fork (fun () ->
-              match G.Catalogue.fetch ~url ~cache:catalogue with
-              | Error (`Download why) ->
-                  prerr_endline ("Games could not fetch the catalogue: " ^ why)
-              | Ok () ->
-                  (match Package_kit.refresh repository_name with
-                  | Ok () -> ()
-                  | Error e ->
-                      prerr_endline
-                        ("Games could not refresh the repository: "
-                        ^ Package_kit.error_to_string e));
-                  reload_native m)
-      | None, _ | Some _, Some _ -> ());
+      let set_up, set_set_up =
+        Setting.flag "Sente's repository" ~default:false
+      in
+      App.fork (fun () ->
+          set_up_repository m ~set_up ~set_set_up;
+          fetch m);
+      (* Haiku says nothing to a program of a package installed or
+         uninstalled elsewhere, as by Bento or a package file opened in
+         Tracker, so Games looks for its emulators, PC games and repositories
+         again every few seconds, which costs a few stats. *)
+      (* A repository added, deleted, enabled or refreshed elsewhere, by
+         pkgman or Bento, rewrites its file in the system's cache of them. *)
+      let cache = Eio.Path.(Eio.Stdenv.fs env / repositories_cache) in
+      let repositories () =
+        match Eio.Path.read_dir cache with
+        | exception Eio.Io _ -> []
+        | names ->
+            List.filter_map
+              (fun name ->
+                match Eio.Path.stat ~follow:true Eio.Path.(cache / name) with
+                | exception Eio.Io _ -> None
+                | stat -> Some (name, stat.mtime))
+              names
+      in
+      let same_times =
+        List.equal (fun (a, changed_a) (b, changed_b) ->
+            String.equal a b && Float.equal changed_a changed_b)
+      in
+      (* A package installed or uninstalled, by anyone, adds or takes its
+         file from one of these folders, which changes its time. *)
+      let package_folders () =
+        List.filter_map
+          (fun folder ->
+            match Eio.Path.(stat ~follow:true (Eio.Stdenv.fs env / folder)) with
+            | exception Eio.Io _ -> None
+            | stat -> Some (folder, stat.mtime))
+          [ "/boot/system/packages"; "/boot/home/config/packages" ]
+      in
+      let on_disk () =
+        ( List.filter G.Emulator.installed G.Emulator.all,
+          package_folders (),
+          repositories () )
+      in
+      App.fork (fun () ->
+          let rec look (emulators, packages, repositories) =
+            Eio.Time.Mono.sleep_span mono_clock look_again;
+            let now = on_disk () in
+            let emulators_now, packages_now, repositories_now = now in
+            if
+              not
+                (List.equal G.Emulator.equal emulators emulators_now
+                && same_times packages packages_now
+                && same_times repositories repositories_now)
+            then reload m;
+            look now
+          in
+          look (on_disk ()));
       games m)

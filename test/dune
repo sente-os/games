@@ -1,8 +1,13 @@
 (test
  (name test_games)
  (modules test_games)
- (deps ../package/build.sh ../package/src/Systems.cpp)
- (libraries games guitype alcotest ptime))
+ (deps
+  ../package/src/Systems.cpp
+  (glob_files ../package/src/data/consoles/*.png)
+  ../package/ports/fceumm_libretro/build.sh
+  ../package/ports/genesis_plus_gx_libretro/build.sh
+  ../package/ports/mupen64plus_next_libretro/build.sh)
+ (libraries games guitype guitype.haiku alcotest ptime))
 
 (test
  (name test_views)

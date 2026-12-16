@@ -1,5 +1,16 @@
 (executable
  (name main)
- (libraries games guitype views package_kit eio eio.unix eio_main)
+ (libraries
+  games
+  guitype
+  views
+  guitype.haiku
+  guitype-web
+  eio
+  eio.unix
+  eio_main
+  logs
+  mtime
+  unix)
  (preprocess
   (pps ppx_guitype)))

@@ -13,10 +13,11 @@ val url : Console.t -> kind -> name:string -> string
 val file : cache:string -> Console.t -> kind -> name:string -> string
 (** [file ~cache console kind ~name] is where it is kept under [cache]. *)
 
-val fetch : url:string -> string -> (unit, [> Guitype.Download.error ]) result
-(** [fetch ~url file] fetches the picture into [file] unless it is there: one
-    libretro has none of is kept as an empty file, so it is not asked for again.
-*)
+val fetch :
+  Guitype_web.t -> url:string -> string -> (unit, [> Guitype_web.error ]) result
+(** [fetch web ~url file] fetches the picture into [file] unless it is there:
+    one libretro has none of is kept as an empty file, so it is not asked for
+    again. *)
 
 val picture : string -> string option
 (** [picture file] is [file] when it holds a picture fetched. *)

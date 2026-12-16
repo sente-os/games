@@ -11,7 +11,6 @@
 #include "Input.h"
 
 class BButton;
-class BCardLayout;
 class BMenuField;
 class BStringView;
 class ControllerView;
@@ -21,14 +20,17 @@ public:
 	// Alone, it is its process's only window, and closing it ends it.
 	explicit ControlsWindow(Input& input, bool alone = false);
 
-	void ShowSystem(const char* id);  // nullptr leaves it as it is
+	// The console's controls alone, titled for it; nullptr leaves it as it is.
+	void ShowSystem(const char* id);
 
 	bool QuitRequested() override;
+	void FrameResized(float width, float height) override;
 	void MessageReceived(BMessage* message) override;
 
 private:
 	// A console's list: a field for each of libretro's joypad buttons it has.
 	struct Page {
+		BView* view = nullptr;  // shown while its console is chosen
 		BButton* fields[kRetroButtonCount] = {};
 	};
 
@@ -44,6 +46,5 @@ private:
 	BMenuField* fSystemField;
 	ControllerView* fController;
 	BStringView* fPadName;
-	BCardLayout* fPages;
 	std::vector<Page> fPage;
 };

@@ -28,10 +28,10 @@ val files : string list -> string list
 (** [files paths] is the files among [paths] and in the folders among them,
     eight folders deep: where games added are looked for. *)
 
-val of_message : Guitype.Haiku.Message.t -> Game.t list
+val of_message : Guitype_haiku.Message.t -> Game.t list
 (** The console games of a library file; one of a console Games does not play is
     left out. *)
 
-val to_message : Game.t list -> Guitype.Haiku.Message.t
+val to_message : Game.t list -> Guitype_haiku.Message.t
 (** A library file of the console games of a list; native games are the
     catalogue's, and are left out. *)

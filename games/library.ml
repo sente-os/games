@@ -1,4 +1,4 @@
-module Message = Guitype.Haiku.Message
+module Message = Guitype_haiku.Message
 
 type error = [ `Not_a_game | `Game_file of string ]
 

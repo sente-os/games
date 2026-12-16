@@ -20,6 +20,7 @@
 #include <algorithm>
 
 #include "Library.h"
+#include "Log.h"
 #include "Systems.h"
 
 // libretro's callbacks carry no context: there is one emulator.
@@ -64,13 +65,29 @@ InputStateCallback(unsigned port, unsigned device, unsigned index, unsigned id)
 }
 
 static void
+CoreSays(int priority, const char* format, ...)
+{
+	va_list args;
+	va_start(args, format);
+	LogCore(priority, format, args);
+	va_end(args);
+}
+
+static void
 LogCallback(enum retro_log_level level, const char* format, ...)
 {
 	if (level < RETRO_LOG_WARN && getenv("CARTRIDGE_DEBUG") == nullptr)
 		return;
+	int priority;
+	switch (level) {
+		case RETRO_LOG_DEBUG: priority = LOG_DEBUG; break;
+		case RETRO_LOG_INFO: priority = LOG_INFO; break;
+		case RETRO_LOG_WARN: priority = LOG_WARNING; break;
+		default: priority = LOG_ERR; break;
+	}
 	va_list args;
 	va_start(args, format);
-	vfprintf(stderr, format, args);
+	LogCore(priority, format, args);
 	va_end(args);
 }
 
@@ -387,7 +404,7 @@ Emulator::Environment(unsigned command, void* data)
 			ApplyAVInfo(*(const retro_system_av_info*)data);
 			return true;
 		case RETRO_ENVIRONMENT_SET_MESSAGE:
-			fprintf(stderr, "%s\n", ((const retro_message*)data)->msg);
+			CoreSays(LOG_INFO, "%s", ((const retro_message*)data)->msg);
 			return true;
 		// Accepted and not needed: the core's own defaults do.
 		case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
@@ -505,7 +522,7 @@ Emulator::Run()
 	bigtime_t next = system_time();
 	while (!fQuit) {
 		if (debug && system_time() - counted >= 5000000) {
-			fprintf(stderr, "%.1f frames a second%s; sound ran dry %d times;"
+			Log(LOG_DEBUG, "%.1f frames a second%s; sound ran dry %d times;"
 				" mixer buffers of %d frames; slowest frame %d ms\n",
 				frames * 1e6 / (system_time() - counted),
 				fPlayer != nullptr ? ", paced by the sound" : "",
@@ -549,7 +566,7 @@ Emulator::Calling::Calling(Emulator& emulator)
 	fLock(emulator.fCoreLock)
 {
 	if (emulator.fHardware != nullptr && !emulator.fHardware->Enter())
-		fprintf(stderr, "OpenGL is not to be had.\n");
+		Log(LOG_WARNING, "OpenGL is not to be had");
 }
 
 
@@ -591,9 +608,9 @@ Emulator::StartHardware()
 		return;
 	fHardwareStarted = true;
 	if (getenv("CARTRIDGE_DEBUG") != nullptr)
-		fprintf(stderr, "Drawn by %s\n", fHardware->Renderer().String());
+		Log(LOG_DEBUG, "drawn by %s", fHardware->Renderer().String());
 	if (!fHardware->MakeFramebuffer(fMaxWidth, fMaxHeight))
-		fprintf(stderr, "OpenGL has no %u by %u framebuffer.\n", fMaxWidth, fMaxHeight);
+		Log(LOG_WARNING, "OpenGL has no %u by %u framebuffer", fMaxWidth, fMaxHeight);
 	fHardwareWanted.context_reset();
 }
 
@@ -641,7 +658,7 @@ Emulator::StartAudio(double sampleRate)
 	BSoundPlayer* player = new BSoundPlayer(&format, "Games", PlayBuffer,
 		nullptr, this);
 	if (player->InitCheck() != B_OK || player->Start() != B_OK) {
-		fprintf(stderr, "No sound: the game runs by the clock.\n");
+		Log(LOG_WARNING, "no sound: the game runs by the clock");
 		delete player;
 		return;
 	}

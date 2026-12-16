@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+ <defs>
+  <linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a6b72"/><stop offset="0.5" stop-color="#4c4d53"/><stop offset="1" stop-color="#2c2d31"/></linearGradient>
+  <linearGradient id="deck" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b5c63"/><stop offset="0.6" stop-color="#74757d"/><stop offset="1" stop-color="#45464c"/></linearGradient>
+  <linearGradient id="well" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2c30"/><stop offset="1" stop-color="#4b4c53"/></linearGradient>
+  <linearGradient id="flap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d8e9a"/><stop offset="1" stop-color="#b6b7c4"/></linearGradient>
+  <linearGradient id="front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34353a"/><stop offset="1" stop-color="#17181a"/></linearGradient>
+  <linearGradient id="key" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#85868f"/><stop offset="1" stop-color="#4c4d54"/></linearGradient>
+ </defs>
+ <!-- the shell, its two feet in front -->
+ <path id="shell" d="M92 44h328c24 0 38 14 42 38l20 170c18 22 26 54 24 92c-2 60 -26 112 -68 112c-30 0 -46 -18 -58 -42h-248c-12 24 -28 42 -58 42c-42 0 -66 -52 -68 -112c-2 -38 6 -70 24 -92l20 -170c4 -24 18 -38 42 -38z" fill="url(#body)" stroke="#17181a" stroke-width="4"/>
+ <path d="M92 46h328c23 0 37 13 40 36c-6 -18 -19 -27 -40 -27h-328c-21 0 -34 9 -40 27c3 -23 17 -36 40 -36z" fill="#fff" fill-opacity="0.45"/>
+ <path d="M30 252c-16 22 -22 50 -20 86c2 -32 10 -58 28 -78zM482 252c16 22 22 50 20 86c-2 -32 -10 -58 -28 -78z" fill="#fff" fill-opacity="0.25"/>
+ <!-- the cartridge slot -->
+ <path d="M112 84h288c8 0 13 5 12 13l-10 78c-2 16 -12 25 -28 25h-236c-16 0 -26 -9 -28 -25l-10 -78c-1 -8 4 -13 12 -13z" fill="url(#well)" stroke="#1b1c1f" stroke-width="4"/>
+ <rect x="134" y="112" width="244" height="58" rx="8" fill="#101113"/>
+ <rect x="142" y="130" width="228" height="36" rx="5" fill="url(#flap)"/>
+ <!-- the deck, its two keys and the memory's lid -->
+ <path d="M86 222h340l20 116h-380z" fill="url(#deck)" stroke="#2a2b2f" stroke-width="4"/>
+ <path d="M88 224h336l1 6h-338z" fill="#fff" fill-opacity="0.35"/>
+ <rect x="104" y="246" width="66" height="66" rx="16" fill="url(#key)" stroke="#232428" stroke-width="5"/>
+ <rect x="342" y="246" width="66" height="66" rx="16" fill="url(#key)" stroke="#232428" stroke-width="5"/>
+ <path d="M112 258q4 -8 14 -8h22q10 0 14 8M350 258q4 -8 14 -8h22q10 0 14 8" fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="4"/>
+ <path d="M200 244h112l6 78h-124z" fill="#85868f" stroke="#33343a" stroke-width="4"/>
+ <path d="M203 247h106l1 6h-108z" fill="#fff" fill-opacity="0.45"/>
+ <!-- the front: four ports, and its colours -->
+ <path d="M66 340h380l-18 74h-344z" fill="url(#front)" stroke="#111214" stroke-width="4"/>
+ <g transform="translate(234 344)"><rect x="0" y="0" width="21" height="13" fill="#f2b51d"/><rect x="23" y="0" width="21" height="13" fill="#d9302a"/><rect x="0" y="15" width="21" height="13" fill="#2f9e48"/><rect x="23" y="15" width="21" height="13" fill="#2c57c8"/></g>
+ <g fill="#b9bac6" stroke="#0b0b0c" stroke-width="4"><path d="M108 380h46v18l-10 10h-26l-10 -10z"/><path d="M174 380h46v18l-10 10h-26l-10 -10z"/><path d="M292 380h46v18l-10 10h-26l-10 -10z"/><path d="M358 380h46v18l-10 10h-26l-10 -10z"/></g>
+</svg>
