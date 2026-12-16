@@ -40,11 +40,9 @@ cp -R data/background.jpg data/games.tsv data/controllers data/consoles data/nat
 # Sente's repository for this system, which Games sets up the first time it
 # runs without it: its emulators and PC games come from there, however Games
 # itself was installed.
-SYSTEM=haiku
-if ls /boot/system/packages/airos_release-*.hpkg > /dev/null 2>&1; then
-	SYSTEM=airos
-fi
-echo "https://pkg.getsente.io/$SYSTEM/$ARCH" > "$STAGE$PREFIX/data/Games/repository"
+# $REPOSITORY is its folder there, as in airos/arm64, which the build names for
+# each system it builds for.
+echo "https://pkg.getsente.io/$REPOSITORY" > "$STAGE$PREFIX/data/Games/repository"
 
 deskbar_menu Games
 # The emulators are packages of their own (ports/), released beside Games and
