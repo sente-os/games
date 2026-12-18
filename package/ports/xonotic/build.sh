@@ -25,16 +25,17 @@ done > "$WORK/deps.log" 2>&1
 # own in ~/config/settings/xonotic; and its own image.h kept from the system's
 # headers. Without the recording of video, which wants Theora, and CDs.
 # Its makefile takes the machine it builds on for the one it builds for, so it
-# is told: SSE is x86_64's alone.
+# is told: SSE is x86_64's alone, and the program is stripped here, not there.
 SSE=0; [ "$ARCH" != x86_64 ] || SSE=1
 git apply "$REPO/packages/$NAME/haiku.patch"
-make sdl-release -j"$JOBS" DP_MAKE_TARGET=linux DP_MACHINE="$ARCH" DP_SSE=$SSE \
+make sdl-release -j"$JOBS" DP_MAKE_TARGET=linux DP_MACHINE="$ARCH" DP_SSE=$SSE STRIP=: \
 	DP_LINK_JPEG=dlopen DP_CDDA=disabled DP_VIDEO_CAPTURE=disabled \
 	SDLCONFIG_UNIXCFLAGS="-I/sysroot$PREFIX/develop/headers/SDL2" \
 	SDLCONFIG_UNIXCFLAGS_X11= \
 	CFLAGS_EXTRA="-DLINK_TO_LIBVORBIS -I$DEPS/include" \
 	LDFLAGS_LINUXSDL="-L$DEPS/lib -lvorbisfile -lvorbis -logg -lz -lSDL2 -lgame -ldevice -lmedia -lGL -lnetwork -lbe -lstdc++ -lgcc_s" \
 	> "$WORK/build.log" 2>&1
+strip darkplaces-sdl
 
 # A game of Games', in its folder rather than apps/, without a Deskbar entry:
 # Games alone shows it and starts it. The engine knows the game by its
