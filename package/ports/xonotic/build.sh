@@ -24,8 +24,11 @@ done > "$WORK/deps.log" 2>&1
 # its platforms; the folder of the game's files as its argument; the player's
 # own in ~/config/settings/xonotic; and its own image.h kept from the system's
 # headers. Without the recording of video, which wants Theora, and CDs.
+# Its makefile takes the machine it builds on for the one it builds for, so it
+# is told: SSE is x86_64's alone.
+SSE=0; [ "$ARCH" != x86_64 ] || SSE=1
 git apply "$REPO/packages/$NAME/haiku.patch"
-make sdl-release -j"$JOBS" DP_MAKE_TARGET=linux \
+make sdl-release -j"$JOBS" DP_MAKE_TARGET=linux DP_MACHINE="$ARCH" DP_SSE=$SSE \
 	DP_LINK_JPEG=dlopen DP_CDDA=disabled DP_VIDEO_CAPTURE=disabled \
 	SDLCONFIG_UNIXCFLAGS="-I/sysroot$PREFIX/develop/headers/SDL2" \
 	SDLCONFIG_UNIXCFLAGS_X11= \
