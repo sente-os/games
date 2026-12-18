@@ -43,9 +43,11 @@ package/      its package's build and icons; src/, the player
 - Games requires no emulator and no game. It lists every native game Sente's
   repository has, installed or not, each with a page that installs or
   uninstalls it, and every emulator in its settings, each with Install or
-  Uninstall and the controllers of the consoles it plays, and a console is in
-  the library's sidebar only while its emulator is installed; it plays what is installed, however it came: from the
-  repository, a package file or by hand. It looks again every few seconds,
+  Uninstall and the controllers of the consoles it plays. Every console is in
+  the library's sidebar, its emulator installed or not, unless the person
+  hides it in the settings, which leaves its games under All games; a game
+  added brings its emulator. Games plays what is installed, however it came:
+  from the repository, a package file or by hand. It looks again every few seconds,
   as Haiku tells a program nothing of a package installed or a repository
   changed elsewhere.
 - What is not installed comes from Sente's repository alone. Games' package
@@ -64,6 +66,11 @@ package/      its package's build and icons; src/, the player
   where Games looks for it, and it shows nowhere else. Its page is read from
   the repository's `games/`; while the repository is enabled, a game it has no
   package of for this computer, and that is not installed, is left out.
+- A native game's files are its player's own, asked for once, unless its makers
+  give them to anyone: its page's `info` then has a `download` line for each,
+  read by `games/downloads.ml`, a piece of their own archive with its place,
+  size and BLAKE2b-256. Games fetches them from there, never from Sente's
+  repository, which has the engine alone.
 - Each ROM carries `Game:` attributes and the type
   `application/x-vnd.sente-game`. BFS indexes no time attribute, so
   `Game:Played` is an int64.

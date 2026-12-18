@@ -1,0 +1,221 @@
+Haiku where cs16-client, ReGameDLL and YaPB knew only Linux and macOS,
+and the bots' graphs from a pinned commit.
+
+diff --git a/3rdparty/ReGameDLL_CS/regamedll/CMakeLists.txt b/3rdparty/ReGameDLL_CS/regamedll/CMakeLists.txt
+--- a/3rdparty/ReGameDLL_CS/regamedll/CMakeLists.txt
++++ b/3rdparty/ReGameDLL_CS/regamedll/CMakeLists.txt
+@@ -47,7 +47,7 @@
+ endif()
+ 
+ set(COMPILE_FLAGS "-U_FORTIFY_SOURCE")
+-if(NOT MSVC)
++if(NOT MSVC AND NOT HAIKU)
+ 	set(LINK_LIBS dl)
+ endif()
+ 
+diff --git a/3rdparty/ReGameDLL_CS/regamedll/engine/osconfig.h b/3rdparty/ReGameDLL_CS/regamedll/engine/osconfig.h
+--- a/3rdparty/ReGameDLL_CS/regamedll/engine/osconfig.h
++++ b/3rdparty/ReGameDLL_CS/regamedll/engine/osconfig.h
+@@ -70,13 +70,13 @@
+ 	#include <ctype.h>
+ 	//#include <dirent.h>
+ 	#include <dlfcn.h>
+-#if !defined(__APPLE__)
++#if !defined(__APPLE__) && !defined(__HAIKU__)
+ 	#include <elf.h>
+ #endif
+ 	#include <errno.h>
+ 	#include <fcntl.h>
+ 	#include <limits.h>
+-#if !defined(__APPLE__)
++#if !defined(__APPLE__) && !defined(__HAIKU__)
+ 	#include <link.h>
+ #endif
+ 	#include <netdb.h>
+@@ -88,7 +88,8 @@
+ 	#include <sys/stat.h>
+ 	#include <sys/time.h>
+ 	#include <sys/types.h>
+-#if !defined(__APPLE__)
++#if defined(__HAIKU__)
++#elif !defined(__APPLE__)
+ 	#include <sys/sysinfo.h>
+ #else
+ 	#include <sys/sysctl.h>
+diff --git a/3rdparty/ReGameDLL_CS/regamedll/game_shared/counter.h b/3rdparty/ReGameDLL_CS/regamedll/game_shared/counter.h
+--- a/3rdparty/ReGameDLL_CS/regamedll/game_shared/counter.h
++++ b/3rdparty/ReGameDLL_CS/regamedll/game_shared/counter.h
+@@ -38,7 +38,7 @@
+ 	#include <sys/types.h>
+ 	#include <fcntl.h>
+ 	#include <unistd.h>
+-	#ifdef __APPLE__
++	#if defined(__APPLE__) || defined(__HAIKU__)
+ 		#include <limits.h>
+ 	#else
+ 		#include <linux/limits.h>
+diff --git a/3rdparty/ReGameDLL_CS/regamedll/public/FileSystem.cpp b/3rdparty/ReGameDLL_CS/regamedll/public/FileSystem.cpp
+--- a/3rdparty/ReGameDLL_CS/regamedll/public/FileSystem.cpp
++++ b/3rdparty/ReGameDLL_CS/regamedll/public/FileSystem.cpp
+@@ -33,6 +33,18 @@
+ 
+ bool FileSystem_Init()
+ {
++#ifdef __HAIKU__
++	// The engine's own filesystem_stdio is in its folder, which its launcher
++	// names, and the current one is the game's.
++	const char *engineDir = getenv("XASH3D_RODIR");
++	if (engineDir)
++	{
++		char path[MAX_PATH];
++		Q_snprintf(path, sizeof(path), "%s/%s", engineDir, STDIO_FILESYSTEM_LIB);
++		g_pFileSystemModule = Sys_LoadModule(path);
++	}
++	else
++#endif
+ 	g_pFileSystemModule = Sys_LoadModule(STDIO_FILESYSTEM_LIB);
+ 	if (!g_pFileSystemModule)
+ 	{
+diff --git a/3rdparty/ReGameDLL_CS/regamedll/public/tier0/platform.h b/3rdparty/ReGameDLL_CS/regamedll/public/tier0/platform.h
+--- a/3rdparty/ReGameDLL_CS/regamedll/public/tier0/platform.h
++++ b/3rdparty/ReGameDLL_CS/regamedll/public/tier0/platform.h
+@@ -75,7 +75,7 @@
+ // Can't use extern "C" when DLL exporting a global
+ #define DLL_GLOBAL_EXPORT extern __declspec(dllexport)
+ #define DLL_GLOBAL_IMPORT extern __declspec(dllimport)
+-#elif defined __linux__ || defined __APPLE__
++#elif defined __linux__ || defined __APPLE__ || defined __HAIKU__
+ 
+ // Used for dll exporting and importing
+ #define DLL_EXPORT extern "C"
+diff --git a/3rdparty/yapb/CMakeLists.txt b/3rdparty/yapb/CMakeLists.txt
+--- a/3rdparty/yapb/CMakeLists.txt
++++ b/3rdparty/yapb/CMakeLists.txt
+@@ -207,8 +207,11 @@
+ # legacy natives without a platform flags file (upstream android etc.)
+ if(ANDROID)
+   target_link_libraries(${PROJECT_NAME} PRIVATE m dl log)
+-elseif(NOT VITA AND NOT WIN32 AND NOT APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
++elseif(NOT VITA AND NOT WIN32 AND NOT APPLE AND NOT HAIKU AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+   target_link_libraries(${PROJECT_NAME} PRIVATE m dl pthread)
++elseif(HAIKU)
++  # dlopen and the rest are in libroot, the sockets in libnetwork
++  target_link_libraries(${PROJECT_NAME} PRIVATE network)
+ endif()
+ 
+ # mingw needs the system libs after the objects: gnu ld is order sensitive,
+diff --git a/3rdparty/yapb/ext/ystl/ystl/files.h b/3rdparty/yapb/ext/ystl/ystl/files.h
+--- a/3rdparty/yapb/ext/ystl/ystl/files.h
++++ b/3rdparty/yapb/ext/ystl/ystl/files.h
+@@ -556,10 +556,15 @@
+     if (!entry_->entry) [[unlikely]] {
+       return false;
+     }
++#if defined(__HAIKU__)
++    // Haiku's dirent has no d_type: stat says.
++    {
++#else
+     if (entry_->entry->d_type == DT_DIR) {
+       return true;
+     }
+     else if (entry_->entry->d_type == DT_UNKNOWN) {
++#endif
+       struct stat st {};
+ 
+       if (stat (String::join ({ entry_->path, entry_->entry->d_name }, kPathSeparator).chars (), &st) != 0) {
+diff --git a/3rdparty/yapb/ext/ystl/ystl/string.h b/3rdparty/yapb/ext/ystl/ystl/string.h
+--- a/3rdparty/yapb/ext/ystl/ystl/string.h
++++ b/3rdparty/yapb/ext/ystl/ystl/string.h
+@@ -352,7 +352,7 @@
+ inline int parse_int_n (const char *str, size_t len) noexcept {
+   size_t i = 0;
+ 
+-  while (i < len && ::isspace (static_cast<uint8_t> (str[i]))) {
++  while (i < len && (::isspace) (static_cast<uint8_t> (str[i]))) {
+     ++i;
+   }
+   bool negative = false;
+@@ -424,7 +424,7 @@
+ inline float parse_float_n (const char *str, size_t len) noexcept {
+   size_t i = 0;
+ 
+-  while (i < len && ::isspace (static_cast<uint8_t> (str[i]))) {
++  while (i < len && (::isspace) (static_cast<uint8_t> (str[i]))) {
+     ++i;
+   }
+ 
+@@ -1524,7 +1524,7 @@
+     const auto len = size ();
+ 
+     for (size_t i = 0; i < len; ++i) {
+-      buf[i] = static_cast<char> (::tolower (static_cast<uint8_t> (buf[i])));
++      buf[i] = static_cast<char> ((::tolower) (static_cast<uint8_t> (buf[i])));
+     }
+     return *this;
+   }
+@@ -1534,7 +1534,7 @@
+     const auto len = size ();
+ 
+     for (size_t i = 0; i < len; ++i) {
+-      buf[i] = static_cast<char> (::toupper (static_cast<uint8_t> (buf[i])));
++      buf[i] = static_cast<char> ((::toupper) (static_cast<uint8_t> (buf[i])));
+     }
+     return *this;
+   }
+diff --git a/3rdparty/yapb/src/engine.cpp b/3rdparty/yapb/src/engine.cpp
+--- a/3rdparty/yapb/src/engine.cpp
++++ b/3rdparty/yapb/src/engine.cpp
+@@ -886,6 +886,10 @@
+       { "_android_armv7l", [] { return ystl::plat.android && ystl::plat.arm; } },
+       { "_android_i386",   [] { return ystl::plat.android && !ystl::plat.arm && !ystl::plat.x64; } },
+       { "_psvita",         [] { return ystl::plat.psvita; } },
++#if defined(YSTL_HAIKU)
++      { "_haiku_arm64",    [] { return ystl::plat.x64 && ystl::plat.arm; } },
++      { "_haiku_amd64",    [] { return ystl::plat.x64; } },
++#endif
+       { "_arm64",          [] { return ystl::plat.x64 && ystl::plat.arm; } },
+       { "_ppc64le",        [] { return ystl::plat.x64 && ystl::plat.ppc; } },
+       { "_riscv64d",       [] { return ystl::plat.x64 && ystl::plat.riscv; } },
+@@ -958,6 +962,18 @@
+     if (ystl::plat.emscripten) {
+       path = ystl::String (ystl::plat.env ("XASH3D_GAMELIBPATH")); // defined by launcher
+     }
++
++#if defined(YSTL_HAIKU)
++    // the game's libraries are in the engine's folder, its read-only one,
++    // while the current folder is the one with the game's files
++    if (path.empty ()) {
++      path = ystl::strings.join_path (ystl::plat.env ("XASH3D_RODIR"), modname, "dlls", lib) + kLibrarySuffix;
++
++      if (!ystl::plat.file_exists (path.chars ())) {
++        path = "";
++      }
++    }
++#endif
+ 
+     if (path.empty ()) {
+       path = ystl::strings.join_path (modname, "dlls", lib) + kLibrarySuffix;
+diff --git a/common/interface.h b/common/interface.h
+--- a/common/interface.h
++++ b/common/interface.h
+@@ -23,7 +23,7 @@
+ 
+ #include "build.h"
+ 
+-#if XASH_LINUX == 1 || XASH_FREEBSD == 1 || XASH_NETBSD == 1 || XASH_OPENBSD == 1
++#if XASH_LINUX == 1 || XASH_FREEBSD == 1 || XASH_NETBSD == 1 || XASH_OPENBSD == 1 || XASH_HAIKU == 1
+ #include <dlfcn.h> // dlopen,dlclose, et al
+ #include <unistd.h>
+ #endif
+diff --git a/scripts/yapb_graph_dl.py b/scripts/yapb_graph_dl.py
+--- a/scripts/yapb_graph_dl.py
++++ b/scripts/yapb_graph_dl.py
+@@ -15,7 +15,7 @@
+     
+ # banned for me :(
+ # DATABASE_URL = "https://yapb.jeefo.net/graph/"
+-DATABASE_URL = "https://raw.githubusercontent.com/yapb/graph/master/graph/"
++DATABASE_URL = "https://raw.githubusercontent.com/yapb/graph/f17cb8836ccf3a3c6668b5b4b9750db1d8aa8b76/graph/"
+ DEST_DIR = sys.argv[1]
+ OFFICIAL_MAPS = [
+     "as_oilrig",

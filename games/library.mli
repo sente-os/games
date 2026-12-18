@@ -24,6 +24,11 @@ val adopt : folder:string -> Game.t -> (Game.t, [> error ]) result
     already, under a name of its own ("Sonic 2.md" beside another "Sonic.md"),
     or the copy made before of the same game. A native game is left as it is. *)
 
+val added : Game.t list -> Game.t list -> Game.t list
+(** [added library games] is those of [games] that [library] has not, by their
+    files, each once: copies of one game under one name are one file once
+    adopted. *)
+
 val files : string list -> string list
 (** [files paths] is the files among [paths] and in the folders among them,
     eight folders deep: where games added are looked for. *)

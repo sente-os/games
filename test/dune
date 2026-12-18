@@ -7,7 +7,7 @@
   ../package/ports/fceumm_libretro/build.sh
   ../package/ports/genesis_plus_gx_libretro/build.sh
   ../package/ports/mupen64plus_next_libretro/build.sh)
- (libraries games guitype guitype.haiku alcotest ptime))
+ (libraries games guitype guitype.haiku eio_main alcotest ptime))
 
 (test
  (name test_views)

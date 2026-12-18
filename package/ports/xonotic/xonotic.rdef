@@ -1,0 +1,6 @@
+resource app_signature "application/x-vnd.xonotic";
+resource app_flags B_SINGLE_LAUNCH;
+resource app_version {
+	major = 0, middle = 8, minor = 6, variety = B_APPV_FINAL, internal = 0,
+	short_info = "Xonotic", long_info = "Xonotic 0.8.6, a fast arena shooter"
+};

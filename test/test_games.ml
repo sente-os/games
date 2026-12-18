@@ -226,6 +226,117 @@ let messages () =
   Alcotest.check Alcotest.int "a console Games does not play" 0
     (List.length (G.Library.of_message unknown))
 
+module D = G.Downloads
+
+let file ?inflated ~offset ~archive path content =
+  {
+    D.path;
+    url = "https://example.org/all.zip";
+    offset;
+    size = String.length archive;
+    digest = Digest.BLAKE256.(to_hex (string content));
+    inflated;
+  }
+
+let downloads_read () =
+  let read text = Option.is_some (D.file_of_string text) in
+  let is what expected text = Alcotest.(check bool) what expected (read text) in
+  is "a piece" true "data/a.pk3 https://example.org/all.zip 10 20 abc";
+  is "one deflated" true "a https://example.org/all.zip 10 20 abc 40";
+  is "out of the folder" false "../a https://example.org/all.zip 10 20 abc";
+  is "from the root" false "/a https://example.org/all.zip 10 20 abc";
+  is "no size" false "a https://example.org/all.zip 10 x abc";
+  is "too little" false "a https://example.org/all.zip"
+
+(* An archive that loses the connection after so many bytes of each ask, and
+   tells what it was asked for. *)
+let archive ?(most = max_int) text asked ~url:_ ~offset ~length write =
+  asked := (offset, length) :: !asked;
+  write (String.sub text offset (Int.min most length));
+  if most < length then Error (`Lost "gone") else Ok ()
+
+let fetch ?(folder = folder ()) get files =
+  let last = ref 0 in
+  let ended =
+    Eio_main.run (fun _ ->
+        D.fetch ~get ~pause:ignore ~folder
+          ~on_progress:(fun bytes -> last := bytes)
+          files)
+  in
+  (ended, !last, List.length (D.missing ~folder files))
+
+let ended = Alcotest.(result unit string)
+let said (ended, _, _) = Result.map_error D.error_to_string ended
+let read path = In_channel.with_open_bin path In_channel.input_all
+
+(* "aaaaaaaaaa", deflated. *)
+let deflated = "\x4b\x4c\x84\x01\x00"
+
+let downloads () =
+  let text = "..HELLO" ^ deflated ^ "WORLD" in
+  let files =
+    [
+      file "a" "HELLO" ~offset:2 ~archive:"HELLO";
+      file "data/b" "aaaaaaaaaa" ~offset:7 ~archive:deflated ~inflated:10;
+      file "data/c" "WORLD" ~offset:12 ~archive:"WORLD";
+    ]
+  in
+  let folder = folder () and asked = ref [] in
+  let ((_, last, missing) as got) = fetch ~folder (archive text asked) files in
+  Alcotest.check ended "all there" (Ok ()) (said got);
+  Alcotest.(check int) "none missing" 0 missing;
+  Alcotest.(check int) "told to the end" (D.total files) last;
+  Alcotest.(check string)
+    "one deflated" "aaaaaaaaaa"
+    (read (Filename.concat folder "data/b"));
+  Alcotest.(check string)
+    "one as it is" "WORLD"
+    (read (Filename.concat folder "data/c"));
+  asked := [];
+  ignore (fetch ~folder (archive text asked) files : _ * int * int);
+  Alcotest.(check int) "nothing asked for twice" 0 (List.length !asked)
+
+let downloads_go_on () =
+  let files = [ file "a" "HELLO" ~offset:2 ~archive:"HELLO" ] in
+  let asked = ref [] in
+  Alcotest.check ended "past a lost connection" (Ok ())
+    (said (fetch (archive ~most:2 "..HELLO" asked) files));
+  Alcotest.(check (list (pair int int)))
+    "each time from where it was"
+    [ (2, 5); (4, 3); (6, 1) ]
+    (List.rev !asked);
+  let folder = folder () in
+  write (Filename.concat folder "a.part") "HEL";
+  asked := [];
+  Alcotest.check ended "and from another time" (Ok ())
+    (said (fetch ~folder (archive "..HELLO" asked) files));
+  Alcotest.(check (list (pair int int))) "the rest alone" [ (5, 2) ] !asked
+
+let downloads_fail () =
+  let files = [ file "a" "HELLO" ~offset:2 ~archive:"HELLO" ] in
+  let asked = ref [] in
+  let folder = folder () in
+  let ((_, _, missing) as got) =
+    fetch ~folder (archive "..HELLA" asked) files
+  in
+  Alcotest.check ended "one changed" (Error "a came damaged") (said got);
+  Alcotest.(check int) "is not there" 1 missing;
+  Alcotest.(check bool)
+    "nor kept" false
+    (Sys.file_exists (Filename.concat folder "a.part"));
+  asked := [];
+  Alcotest.check ended "nothing comes" (Error "gone")
+    (said (fetch (archive ~most:0 "..HELLO" asked) files));
+  Alcotest.(check int) "five tries" 5 (List.length !asked);
+  let tries = ref 0 in
+  let refuse ~url:_ ~offset:_ ~length:_ _ =
+    incr tries;
+    Error (`Refused "the server answered 404")
+  in
+  Alcotest.check ended "refused" (Error "the server answered 404")
+    (said (fetch refuse files));
+  Alcotest.(check int) "once" 1 !tries
+
 let catalogue () =
   Alcotest.check opt_string "pkgman's settings"
     (Some "https://example.org/arm64")
@@ -244,6 +355,8 @@ let catalogue () =
      program\tgames/julius/Julius\n\
      signature\tapplication/x-vnd.julius\n\
      data\tCaesar III\n\
+     download\ta https://example.org/all.zip 0 5 abc\n\
+     download\tdata/b https://example.org/all.zip 5 6 def\n\
      window\t--windowed\n\
      full-screen\t--fullscreen --high\n\
      title\tCaesar III\n\
@@ -256,6 +369,8 @@ let catalogue () =
       Alcotest.check Alcotest.string "its program"
         "/boot/system/data/Games/games/julius/Julius" n.program;
       Alcotest.check opt_string "its files" (Some "Caesar III") n.data;
+      Alcotest.check strings "what is downloaded for it" [ "a"; "data/b" ]
+        (List.map (fun (f : D.file) -> f.path) n.downloads);
       Alcotest.check strings "its pictures"
         [ "cover.jpg"; "logo.png" ]
         n.pictures;
@@ -303,6 +418,37 @@ let console_names () =
   Alcotest.check Alcotest.string "three, as a sentence lists them"
     "Mega Drive, Master System and Game Gear"
     (names [ "md"; "sms"; "gg" ])
+
+let added () =
+  let paths = List.map (fun (g : G.Game.t) -> g.path) in
+  let check what expected library games =
+    Alcotest.(check (list string))
+      what
+      (paths (List.map game expected))
+      (paths (G.Library.added (List.map game library) (List.map game games)))
+  in
+  check "none" [] [] [];
+  check "all, in their order" [ "Sonic"; "Columns" ] [] [ "Sonic"; "Columns" ];
+  check "not one there already" [ "Columns" ] [ "Sonic" ] [ "Sonic"; "Columns" ];
+  check "one given twice, once" [ "Sonic" ] [] [ "Sonic"; "Sonic" ]
+
+let console_ids () =
+  let kept what expected consoles =
+    Alcotest.(check (list string))
+      what expected
+      (List.map
+         (fun (c : G.Console.t) -> c.id)
+         (G.Console.of_ids (G.Console.to_ids consoles)))
+  in
+  kept "none" [] [];
+  kept "one" [ "gg" ] [ console "gg" ];
+  kept "in the consoles' order" [ "md"; "n64" ] [ console "n64"; console "md" ];
+  kept "all"
+    (List.map (fun (c : G.Console.t) -> c.id) G.Console.all)
+    G.Console.all;
+  Alcotest.(check int)
+    "one Games does not know is left out" 1
+    (List.length (G.Console.of_ids "saturn nes"))
 
 let repository () =
   let offers what expected repository package =
@@ -472,6 +618,7 @@ let native ?(window = []) ?(full_screen = []) package : G.Game.t =
           signature = "application/x-vnd." ^ package;
           data = None;
           data_check = None;
+          downloads = [];
           pictures = [];
           window;
           full_screen;
@@ -575,11 +722,17 @@ let () =
           Alcotest.test_case "identify" `Quick identify;
           Alcotest.test_case "adopt" `Quick adopt;
           Alcotest.test_case "files added" `Quick files;
+          Alcotest.test_case "games added once" `Quick added;
           Alcotest.test_case "the library file" `Quick messages;
           Alcotest.test_case "the catalogue" `Quick catalogue;
+          Alcotest.test_case "downloads read" `Quick downloads_read;
+          Alcotest.test_case "downloads" `Quick downloads;
+          Alcotest.test_case "downloads go on" `Quick downloads_go_on;
+          Alcotest.test_case "downloads fail" `Quick downloads_fail;
           Alcotest.test_case "what can be installed" `Quick available;
           Alcotest.test_case "Sente's repository" `Quick repository;
           Alcotest.test_case "consoles named in a sentence" `Quick console_names;
+          Alcotest.test_case "consoles kept in a setting" `Quick console_ids;
           Alcotest.test_case "each emulator's consoles" `Quick
             emulators_consoles;
           Alcotest.test_case "thumbnails" `Quick thumbnails;

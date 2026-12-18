@@ -1,10 +1,9 @@
 #!/bin/bash
-NAME=corsixth VERSION=0.69.2 REVISION=2
+NAME=corsixth VERSION=0.69.2 REVISION=3
 SUMMARY="CorsixTH, an open engine for Theme Hospital"
 DESCRIPTION="Plays Theme Hospital, the hospital-building game, from the files of \
 an installed copy: in a window or full screen, at any resolution. A game of \
 Games', which starts it with the files it copied into its own folder."
-CATEGORIES="games"
 LICENSE="MIT" COPYRIGHT="2009-2026 Peter Cawley and CorsixTH contributors"
 HOMEPAGE="https://corsixth.com"
 . "$(dirname "$0")/../lib.sh"
@@ -58,7 +57,7 @@ cp build/CorsixTH "$APP"
 cp -R CorsixTH/{CorsixTH.lua,Lua,Levels,Campaigns,Bitmap} LICENSE.txt "$GAME/"
 
 # With its signature, which SDL takes for the BApplication.
-add_resources "$APP" CorsixTH.rdef
+add_resources "$APP" CorsixTH.rdef Icon.rdef
 
 # Haiku has OpenGL in a package; air/OS in the system itself.
 if [ "$ARCH" = x86_64 ]; then create_package games lib:libgl; else create_package games; fi

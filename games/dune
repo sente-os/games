@@ -1,3 +1,12 @@
 (library
  (name games)
- (libraries guitype guitype.haiku guitype-web ptime unix))
+ (libraries
+  guitype
+  guitype.haiku
+  guitype-web
+  decompress.de
+  eio.unix
+  ptime
+  spindle-client
+  spindle-http
+  unix))

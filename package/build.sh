@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=games VERSION=0.4.0 REVISION=1
+NAME=games VERSION=0.5.0 REVISION=1
 SUMMARY="Games, which plays console and PC games"
 DESCRIPTION="Plays Mega Drive, Master System and Game Gear games with the \
 Genesis Plus GX emulator, NES games with FCEUmm and Nintendo 64 games with \

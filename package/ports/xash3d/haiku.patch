@@ -1,0 +1,273 @@
+diff --color -ruN a/3rdparty/libogg/libogg/include/ogg/os_types.h b/3rdparty/libogg/libogg/include/ogg/os_types.h
+--- a/3rdparty/libogg/libogg/include/ogg/os_types.h	2026-12-09 02:45:55
++++ b/3rdparty/libogg/libogg/include/ogg/os_types.h	2026-12-09 02:45:57
+@@ -80,14 +80,14 @@
+ 
+ #elif defined(__HAIKU__)
+ 
+-  /* Haiku */
+-#  include <sys/types.h>
+-   typedef short ogg_int16_t;
+-   typedef unsigned short ogg_uint16_t;
+-   typedef int ogg_int32_t;
+-   typedef unsigned int ogg_uint32_t;
+-   typedef long long ogg_int64_t;
+-   typedef unsigned long long ogg_uint64_t;
++  /* Haiku: int64_t is long on 64-bit, as the code that calls libogg has it */
++#  include <stdint.h>
++   typedef int16_t ogg_int16_t;
++   typedef uint16_t ogg_uint16_t;
++   typedef int32_t ogg_int32_t;
++   typedef uint32_t ogg_uint32_t;
++   typedef int64_t ogg_int64_t;
++   typedef uint64_t ogg_uint64_t;
+ 
+ #elif defined(__BEOS__)
+ 
+diff --color -ruN a/3rdparty/mbedtls/xash_psa_config.h b/3rdparty/mbedtls/xash_psa_config.h
+--- a/3rdparty/mbedtls/xash_psa_config.h	2026-12-09 02:45:56
++++ b/3rdparty/mbedtls/xash_psa_config.h	2026-12-09 02:45:57
+@@ -13,6 +13,13 @@
+ #define MBEDTLS_PLATFORM_MS_TIME_ALT
+ #endif
+ 
++#if defined( __HAIKU__ )
++/* The AES instructions are detected at run time only on Linux, and assumed
++   elsewhere: the Raspberry Pi 4's Cortex-A72 has none, and the engine died
++   at start on an illegal instruction. */
++#undef MBEDTLS_AESCE_C
++#endif
++
+ #undef MBEDTLS_FS_IO
+ #undef MBEDTLS_PSA_ITS_FILE_C
+ #undef MBEDTLS_PSA_CRYPTO_STORAGE_C
+diff --color -ruN a/engine/client/dll_int/ref_common.c b/engine/client/dll_int/ref_common.c
+--- a/engine/client/dll_int/ref_common.c	2026-12-09 02:45:56
++++ b/engine/client/dll_int/ref_common.c	2026-12-09 02:49:07
+@@ -802,7 +802,10 @@
+ 	if( Sys_GetParmFromCmdLine( "-ref", requested_cmdline ))
+ 		success = R_LoadRenderer( requested_cmdline, false );
+ 
+-	if( !success && !COM_StringEmptyOrNULL( r_refdll.string ) && Q_stricmp( requested_cmdline, r_refdll.string ))
++	// a saved "soft" is where an older engine fell back without a GPU, not a
++	// choice: the hardware renderers come first all the same
++	if( !success && !COM_StringEmptyOrNULL( r_refdll.string ) && Q_stricmp( requested_cmdline, r_refdll.string )
++		&& Q_stricmp( "soft", r_refdll.string ))
+ 	{
+ 		Q_strncpy( requested_cvar, r_refdll.string, sizeof( requested_cvar ));
+ 
+@@ -825,17 +828,21 @@
+ 			if( !Q_strcmp( requested_cvar, ref.short_names[i] ))
+ 				continue;
+ 
+-			// do not show bruteforcing attempts, however, warn user about falling back
+-			// to software mode
+-			if( !Q_strcmp( "soft", ref.short_names[i] ) && !host_developer.value )
+-				Sys_Warn( "Can't initialize any hardware accelerated renderer. Falling back to software rendering...\n" );
++			// do not show bruteforcing attempts. Software is where a machine
++			// without a GPU starts, as the QEMU guest every time: said in the
++			// console, not in a box
++			if( !Q_strcmp( "soft", ref.short_names[i] ))
++				Con_Printf( "No hardware accelerated renderer: drawing in software\n" );
+ 
+ 			success = R_LoadRenderer( ref.short_names[i], !host_developer.value );
+ 
+ 			if( success )
+ 			{
+-				// remember last valid renderer
+-				Cvar_DirectSet( &r_refdll, ref.short_names[i] );
++				// remember last valid renderer, but not the software one
++				// fallen back on: the game's files may move to a machine with
++				// a GPU, which would then never try it
++				if( Q_strcmp( "soft", ref.short_names[i] ))
++					Cvar_DirectSet( &r_refdll, ref.short_names[i] );
+ 				break;
+ 			}
+ 		}
+diff --color -ruN a/engine/common/whereami.c b/engine/common/whereami.c
+--- a/engine/common/whereami.c	2026-12-09 02:45:56
++++ b/engine/common/whereami.c	2026-12-09 02:45:57
+@@ -855,6 +855,64 @@
+   return -1;
+ }
+ 
++#elif defined(__HAIKU__)
++
++#include <OS.h>
++#include <image.h>
++#include <limits.h>
++#include <stdint.h>
++#include <string.h>
++
++/* The path of the image of the team's whose kind is given, or that holds the
++   address, which a program or library has from its info. */
++static int WAI_PREFIX(imagePath)(image_type type, const void* address,
++  char* out, int capacity, int* dirname_length)
++{
++  image_info info;
++  int32 cookie = 0;
++  int length, i;
++
++  while (get_next_image_info(B_CURRENT_TEAM, &cookie, &info) == B_OK)
++  {
++    if (address ? (uintptr_t)address - (uintptr_t)info.text >= (uintptr_t)info.text_size
++                : info.type != type)
++      continue;
++
++    length = (int)strlen(info.name);
++    if (length <= capacity)
++    {
++      memcpy(out, info.name, length);
++
++      if (dirname_length)
++      {
++        for (i = length - 1; i >= 0; --i)
++        {
++          if (out[i] == '/')
++          {
++            *dirname_length = i;
++            break;
++          }
++        }
++      }
++    }
++    return length;
++  }
++
++  return -1;
++}
++
++WAI_FUNCSPEC
++int WAI_PREFIX(getExecutablePath)(char* out, int capacity, int* dirname_length)
++{
++  return WAI_PREFIX(imagePath)(B_APP_IMAGE, NULL, out, capacity, dirname_length);
++}
++
++WAI_NOINLINE WAI_FUNCSPEC
++int WAI_PREFIX(getModulePath)(char* out, int capacity, int* dirname_length)
++{
++  return WAI_PREFIX(imagePath)(B_APP_IMAGE, WAI_RETURN_ADDRESS(), out, capacity, dirname_length);
++}
++
+ #else
+ 
+ #error unsupported platform
+diff --color -ruN a/game_launch/game.cpp b/game_launch/game.cpp
+--- a/game_launch/game.cpp	2026-12-09 02:45:55
++++ b/game_launch/game.cpp	2026-12-09 02:45:57
+@@ -233,7 +233,83 @@
+ 	return ret;
+ }
+ 
+-#if !XASH_WIN32
++#if XASH_HAIKU
++#include <image.h>
++#include <sys/stat.h>
++#include <limits.h>
++#include <unistd.h>
++
++#if defined( __aarch64__ )
++#define HAIKU_ARCH "arm64"
++#else
++#define HAIKU_ARCH "amd64"
++#endif
++
++// Games starts the engine with the folder it copied the game's files into,
++// last, which becomes the base folder, where the game saves, after the
++// engine's own options it passes on (-windowed or -fullscreen). The
++// game's libraries, built for Haiku, are not among those files: they come in
++// the game's folder beside this program, the read-only base the engine reads
++// too. A game's package installs a copy of this program named xash3d- and the
++// game's folder, xash3d-cstrike for Counter-Strike, with a signature of its
++// own, by which Games tells the games apart: that folder is the game to
++// start, xash3d's own being Half-Life's, valve. A game whose package puts
++// YaPB's bots in its dlls/ is started through them, as their library loads the
++// game's own: the engine's -dll, as the game's files name only the game's.
++int main( int argc, char **argv )
++{
++	static char *bots = (char *)"dlls/yapb_haiku_" HAIKU_ARCH ".so";
++	struct stat st;
++
++	if( argc >= 2 && stat( argv[argc - 1], &st ) == 0 && S_ISDIR( st.st_mode ))
++	{
++		bool through_bots = false;
++		image_info info;
++		int32 cookie = 0;
++
++		while( get_next_image_info( B_CURRENT_TEAM, &cookie, &info ) == B_OK )
++		{
++			if( info.type != B_APP_IMAGE )
++				continue;
++
++			char *slash = strrchr( info.name, '/' );
++			if( slash != NULL )
++			{
++				*slash = '\0';
++				setenv( "XASH3D_RODIR", info.name, 1 );
++				if( strncmp( slash + 1, "xash3d-", 7 ) == 0 && slash[8] != '\0' )
++				{
++					char path[PATH_MAX];
++
++					setenv( "XASH3D_GAME", slash + 8, 1 );
++					int len = snprintf( path, sizeof( path ), "%s/%s/%s", info.name, slash + 8, bots );
++					through_bots = len > 0 && (size_t)len < sizeof( path ) && access( path, R_OK ) == 0;
++				}
++			}
++			break;
++		}
++
++		setenv( "XASH3D_BASEDIR", argv[argc - 1], 1 );
++
++		// The program, the bots' library when there are bots, the options.
++		static char *args[64];
++		int n = 0;
++		args[n++] = argv[0];
++		if( through_bots )
++		{
++			args[n++] = (char *)"-dll";
++			args[n++] = bots;
++		}
++		for( int i = 1; i < argc - 1 && n < 63; i++ )
++			args[n++] = argv[i];
++		args[n] = NULL;
++		argv = args;
++		argc = n;
++	}
++
++	return Sys_Start( argc, argv );
++}
++#elif !XASH_WIN32
+ int main( int argc, char **argv )
+ {
+ 	return Sys_Start( argc, argv );
+diff --color -ruN a/public/wscript b/public/wscript
+--- a/public/wscript	2026-12-09 02:45:55
++++ b/public/wscript	2026-12-09 02:45:57
+@@ -67,7 +67,9 @@
+ 
+ 	if not node:
+ 		Logs.debug('can\'t find .git in conf.srcnode')
+-		return None
++		# A source without its history: the date its builder gives, from
++		# which the build number game libraries check is counted.
++		return os.environ.get('XASH_COMMIT_DATE')
+ 
+ 	return gitversion.run_git(conf, ['log', '-1', '--format=%ci'])
+ 
+diff --color -ruN a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
+--- a/ref/gl/gl_opengl.c	2026-12-09 02:45:55
++++ b/ref/gl/gl_opengl.c	2026-12-09 03:21:42
+@@ -1461,6 +1461,13 @@
+ 	int context_flags = 0; // REFTODO!!!!!
+ 	int samples = 0;
+ 
++#if XASH_HAIKU
++	// OpenGL on the GPU alone, at every safe level: where the processor would
++	// draw it (Mesa's softpipe), SDL refuses the window before it shows, and
++	// the engine falls back on ref_soft, which is far faster there
++	gEngfuncs.GL_SetAttribute( REF_GL_ACCELERATED_VISUAL, 1 );
++#endif
++
+ #if XASH_GLES
+ 	gEngfuncs.GL_SetAttribute( REF_GL_CONTEXT_PROFILE_MASK, REF_GL_CONTEXT_PROFILE_ES );
+ 	gEngfuncs.GL_SetAttribute( REF_GL_CONTEXT_EGL, 1 );

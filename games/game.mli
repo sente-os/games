@@ -9,6 +9,9 @@ type native = {
       (** The folder of the original game's files it needs, under Games' folder,
           given to its program as its argument. *)
   data_check : string option;  (** A file that folder has, to know it by. *)
+  downloads : Downloads.file list;
+      (** Its files, where its makers give them to anyone: fetched into [data]'s
+          folder, rather than asked for. *)
   pictures : string list;  (** The files of its folder in the catalogue. *)
   window : string list;  (** Its program's options to play in a window. *)
   full_screen : string list;  (** And to play in full screen. *)

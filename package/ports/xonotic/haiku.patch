@@ -1,0 +1,84 @@
+diff --git a/common.h b/common.h
+index bd5d7b0..9391472 100644
+--- a/common.h
++++ b/common.h
+@@ -351,7 +351,7 @@ void InfoString_Print(char *buffer);
+ 
+ // strlcat and strlcpy, from OpenBSD
+ // Most (all?) BSDs already have them
+-#if defined(__OpenBSD__) || defined(__NetBSD__) || defined(__FreeBSD__) || defined(MACOSX)
++#if defined(__OpenBSD__) || defined(__NetBSD__) || defined(__FreeBSD__) || defined(__HAIKU__) || defined(MACOSX)
+ # define HAVE_STRLCAT 1
+ # define HAVE_STRLCPY 1
+ #endif
+diff --git a/fs.c b/fs.c
+index 747ace8..4cc2f3c 100644
+--- a/fs.c
++++ b/fs.c
+@@ -1944,7 +1948,11 @@ static int FS_ChooseUserDir(userdirmode_t userdirmode, char *userdir, size_t use
+ 		homedir = getenv("HOME");
+ 		if(homedir)
+ 		{
++#ifdef __HAIKU__
++			dpsnprintf(userdir, userdirsize, "%s/config/settings/%s/", homedir, gameuserdirname);
++#else
+ 			dpsnprintf(userdir, userdirsize, "%s/.%s/", homedir, gameuserdirname);
++#endif
+ 			break;
+ 		}
+ 		return -1;
+@@ -2039,6 +2047,10 @@ void FS_Init (void)
+ 		strlcpy(fs_basedir, DP_FS_BASEDIR, sizeof(fs_basedir));
+ #elif defined(__ANDROID__)
+ 		dpsnprintf(fs_basedir, sizeof(fs_basedir), "/sdcard/%s/", gameuserdirname);
++#elif defined(__HAIKU__)
++		// the folder of the game's files, its last argument
++		if (com_argc > 1 && com_argv[com_argc - 1][0] == '/')
++			strlcpy(fs_basedir, com_argv[com_argc - 1], sizeof(fs_basedir));
+ #elif defined(MACOSX)
+ 		// FIXME: is there a better way to find the directory outside the .app, without using Objective-C?
+ 		if (strstr(com_argv[0], ".app/"))
+diff --git a/makefile.inc b/makefile.inc
+index a2e814b..e2675a2 100644
+--- a/makefile.inc
++++ b/makefile.inc
+@@ -174,7 +174,7 @@ OBJ_SDL= builddate.c sys_sdl.o vid_sdl.o thread_sdl.o $(OBJ_MENU) $(OBJ_SND_COMM
+ 
+ 
+ # Compilation
+-CFLAGS_COMMON=$(CFLAGS_MAKEDEP) $(CFLAGS_PRELOAD) $(CFLAGS_FS) $(CFLAGS_WARNINGS) $(CFLAGS_LIBZ) $(CFLAGS_LIBJPEG) $(CFLAGS_D3D) $(CFLAGS_NET) $(CFLAGS_SDL) -D_FILE_OFFSET_BITS=64 -D__KERNEL_STRICT_NAMES -I../../../
++CFLAGS_COMMON=$(CFLAGS_MAKEDEP) $(CFLAGS_PRELOAD) $(CFLAGS_FS) $(CFLAGS_WARNINGS) $(CFLAGS_LIBZ) $(CFLAGS_LIBJPEG) $(CFLAGS_D3D) $(CFLAGS_NET) $(CFLAGS_SDL) -D_FILE_OFFSET_BITS=64 -D__KERNEL_STRICT_NAMES -iquote ../../../
+ CFLAGS_CLIENT=-DCONFIG_MENU -DCONFIG_CD $(CFLAGS_VIDEO_CAPTURE)
+ CFLAGS_SERVER=
+ CFLAGS_DEBUG=-ggdb
+diff --git a/quakedef.h b/quakedef.h
+index c374573..ee7aa1f 100644
+--- a/quakedef.h
++++ b/quakedef.h
+@@ -461,6 +461,9 @@ extern cvar_t sessionid;
+ #elif defined(MACOSX)
+ # define DP_OS_NAME		"Mac OS X"
+ # define DP_OS_STR		"osx"
++#elif defined(__HAIKU__)
++# define DP_OS_NAME		"Haiku"
++# define DP_OS_STR		"haiku"
+ #elif defined(__MORPHOS__)
+ # define DP_OS_NAME		"MorphOS"
+ # define DP_OS_STR		"morphos"
+diff --git a/sys_sdl.c b/sys_sdl.c
+index d3564ba..86af6a0 100644
+--- a/sys_sdl.c
++++ b/sys_sdl.c
+@@ -10,11 +10,11 @@
+ 
+ #ifdef __ANDROID__
+ #include <android/log.h>
++#endif
+ 
+ #ifndef FNDELAY
+ #define FNDELAY		O_NDELAY
+ #endif
+-#endif
+ 
+ #include <signal.h>
+ 

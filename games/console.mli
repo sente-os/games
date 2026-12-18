@@ -17,6 +17,13 @@ val all : t list
 
 val of_id : string -> t option
 
+val of_ids : string -> t list
+(** [of_ids text] is the consoles whose ids are in [text], a space between each,
+    in the order of {!all}; an id of no console's is left out. *)
+
+val to_ids : t list -> string
+(** What {!of_ids} reads, as a setting keeps it. *)
+
 val of_file : string -> t option
 (** [of_file path] is the console whose games have [path]'s extension, in any
     case. *)

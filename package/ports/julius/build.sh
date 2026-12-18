@@ -1,10 +1,9 @@
 #!/bin/bash
-NAME=julius VERSION=1.8.0 REVISION=7
+NAME=julius VERSION=1.8.0 REVISION=8
 SUMMARY="Julius, an open engine for Caesar III"
 DESCRIPTION="Plays Caesar III, the city-building game of ancient Rome, from the \
 files of an installed copy: in a window or full screen, at any resolution. A game \
 of Games', which starts it with the files it copied into its own folder."
-CATEGORIES="games"
 LICENSE="GNU AGPL v3" COPYRIGHT="2018-2025 Bianca van Schaik and Julius contributors"
 HOMEPAGE="https://github.com/bvschaik/julius"
 . "$(dirname "$0")/../lib.sh"
@@ -42,7 +41,7 @@ cmake --build build -j "$JOBS" > "$WORK/build.log" 2>&1
 APP=$STAGE$PREFIX/data/Games/games/julius/Julius
 mkdir -p "$(dirname "$APP")"
 cp build/Julius "$APP"
-add_resources "$APP" Julius.rdef
+add_resources "$APP" Julius.rdef Icon.rdef
 
 add_license LICENSE.txt
 # Haiku has OpenGL in a package; air/OS in the system itself.
