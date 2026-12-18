@@ -1,11 +1,10 @@
 #!/bin/bash
-NAME=vcmi VERSION=1.7.5 REVISION=9
+NAME=vcmi VERSION=1.7.5 REVISION=10
 SUMMARY="VCMI, an open engine for Heroes of Might and Magic III"
 DESCRIPTION="Plays Heroes of Might and Magic III, with its expansions, from the \
 files of an installed copy: in a window or full screen, at any resolution. A \
 game of Games', which starts it with the files it copied into its own \
 folder."
-CATEGORIES="games"
 LICENSE="GNU GPL v2" COPYRIGHT="2007-2026 VCMI team"
 HOMEPAGE="https://vcmi.eu"
 . "$(dirname "$0")/../lib.sh"
@@ -61,7 +60,7 @@ cp -P $PREFIX/develop/lib/lib{boost_*,tbb}.so.* "$STAGE$PREFIX/$GAME/lib/"
 
 # With its signature, which SDL takes for the BApplication, so Games finds it
 # running.
-add_resources "$STAGE$PREFIX/$GAME/vcmiclient" vcmi.rdef
+add_resources "$STAGE$PREFIX/$GAME/vcmiclient" vcmi.rdef Icon.rdef
 
 # Haiku has OpenGL in a package; air/OS in the system itself.
 if [ "$ARCH" = x86_64 ]; then create_package games lib:libgl; else create_package games; fi

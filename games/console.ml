@@ -54,6 +54,12 @@ let all =
 let equal a b = String.equal a.id b.id
 let of_id id = List.find_opt (fun c -> String.equal c.id id) all
 
+let of_ids text =
+  let ids = String.split_on_char ' ' text in
+  List.filter (fun c -> List.mem c.id ids) all
+
+let to_ids consoles = String.concat " " (List.map (fun c -> c.id) consoles)
+
 let of_file path =
   match Filename.extension path with
   | "" -> None

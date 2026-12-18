@@ -30,7 +30,7 @@ let across columns aspect =
   1.5 +. (Float.of_int columns *. (fst (sides aspect) +. 1.5)) +. 0.5
 
 let narrowest = across 3
-let widest = across 5
+let widest = across 7
 
 type plan = {
   em : float;

@@ -62,7 +62,7 @@ let shelf_shows t text =
       "  scroll";
       "    canvas"
       ^ (if String.equal text "" then "" else " \"" ^ text ^ "\"")
-      ^ " [width 35.75 to 58.25]";
+      ^ " [width 35.75 to 80.75]";
     ]
 
 let shelf_says t text =

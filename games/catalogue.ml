@@ -76,6 +76,13 @@ let game ~folder ~programs package =
                  signature;
                  data = optional "data";
                  data_check = optional "data-check";
+                 downloads =
+                   List.filter_map
+                     (fun (key, value) ->
+                       if String.equal key "download" then
+                         Downloads.file_of_string value
+                       else None)
+                     info;
                  pictures = words (field "pictures");
                  window = words (field "window");
                  full_screen = words (field "full-screen");

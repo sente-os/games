@@ -167,6 +167,20 @@ let adopt ~folder (game : Game.t) =
         try_name 1
       end
 
+module Paths = Set.Make (String)
+
+let added library games =
+  let paths = List.map (fun (g : Game.t) -> g.path) library in
+  let _, added =
+    List.fold_left
+      (fun (known, added) (g : Game.t) ->
+        if Paths.mem g.path known then (known, added)
+        else (Paths.add g.path known, g :: added))
+      (Paths.of_list paths, [])
+      games
+  in
+  List.rev added
+
 (* Deeper than this is not a folder of games but a disk's. *)
 let folder_depth = 8
 

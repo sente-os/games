@@ -26,7 +26,7 @@ val make :
   Guitype.View.t
 (** The covers in as many columns as fit, a fixed gap apart from the left, as
     Tracker's icons are, what is left over on the right. They are no narrower
-    than [narrowest] ems and no wider than [widest], three and five columns of
+    than [narrowest] ems and no wider than [widest], three and seven columns of
     covers of [aspect] unless given: a window whose pages have covers of several
     shapes gives each page the same two. *)
 
@@ -34,4 +34,4 @@ val narrowest : float -> float
 (** How wide three columns of covers of the shape are, in ems. *)
 
 val widest : float -> float
-(** How wide five columns of covers of the shape are, in ems. *)
+(** How wide seven columns of covers of the shape are, in ems. *)
