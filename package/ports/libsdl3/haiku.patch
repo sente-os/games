@@ -1,0 +1,287 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index eb286ca..db125ac 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2905,7 +2905,9 @@ elseif(HAIKU)
+   )
+ 
+   CheckPTHREAD()
+-  sdl_link_dependency(base LIBS root be media game device textencoding tracker)
++  # By flag: a program's own target may be called game or media, which a
++  # plain name would link in their place.
++  sdl_link_dependency(base LIBS -lroot -lbe -lmedia -lgame -ldevice -ltextencoding -ltracker)
+ 
+ elseif(RISCOS)
+   sdl_glob_sources("${SDL3_SOURCE_DIR}/src/misc/riscos/*.c")
+diff --git a/src/core/haiku/SDL_BApp.h b/src/core/haiku/SDL_BApp.h
+index 4e6e9c9..772a90e 100644
+--- a/src/core/haiku/SDL_BApp.h
++++ b/src/core/haiku/SDL_BApp.h
+@@ -24,6 +24,8 @@
+ #include <Path.h>
+ #include <InterfaceKit.h>
+ #include <LocaleRoster.h>
++#include <Application.h> // be_app and set_mouse_position, which
++#include <WindowScreen.h> // OpenGLKit.h brought
+ #ifdef SDL_VIDEO_OPENGL
+ #include <OpenGLKit.h>
+ #endif
+@@ -77,6 +79,24 @@ enum ToSDL
+ 
+ extern "C" SDL_BLooper *SDL_Looper;
+ 
++/* Ends a looper on its own thread, and waits for it by looking, not with
++   Quit() or wait_for_thread(). Up to R1/beta6, Haiku can lose the wake-up of
++   a thread that is interrupted as it waits for the list of loopers: called
++   from another thread, Quit() left the looper spinning and its caller, so the
++   whole program, waiting for good. Its QuitRequested() has to allow it. */
++static inline void SDL_QuitLooper(BLooper *looper)
++{
++    thread_info info;
++    thread_id thread = looper->Thread();
++    bool asked = false;
++    while (get_thread_info(thread, &info) == B_OK) {
++        if (!asked) {  /* again, if its queue was full */
++            asked = looper->PostMessage(B_QUIT_REQUESTED) == B_OK;
++        }
++        snooze(1000);
++    }
++}
++
+ 
+ // Create a descendant of BLooper
+ class SDL_BLooper : public BLooper
+diff --git a/src/core/haiku/SDL_BeApp.cc b/src/core/haiku/SDL_BeApp.cc
+index e1f7d5d..58a9eae 100644
+--- a/src/core/haiku/SDL_BeApp.cc
++++ b/src/core/haiku/SDL_BeApp.cc
+@@ -151,8 +151,7 @@ void SDL_QuitBeApp(void)
+ 
+     // If the reference count reached zero, clean up the app
+     if (SDL_BeAppActive == 0) {
+-        SDL_Looper->Lock();
+-        SDL_Looper->Quit();
++        SDL_QuitLooper(SDL_Looper);
+         SDL_Looper = NULL;
+         if (SDL_AppThread) {
+             if (be_app != NULL) {       // Not tested
+diff --git a/src/video/haiku/SDL_BWin.h b/src/video/haiku/SDL_BWin.h
+index af08bb1..68bfd90 100644
+--- a/src/video/haiku/SDL_BWin.h
++++ b/src/video/haiku/SDL_BWin.h
+@@ -104,7 +104,8 @@ class SDL_BWin : public BWindow
+         _inhibit_resize = false;
+         _mouse_focused = false;
+         _prev_frame = NULL;
+-        _fullscreen = NULL;
++        _fullscreen = false;
++        _quitting = false;
+ 
+         // Handle framebuffer stuff
+         _buffer_locker = new BLocker();
+@@ -251,8 +252,18 @@ class SDL_BWin : public BWindow
+         BWindow::FrameResized(width, height);
+     }
+ 
++    // Closes the window, and returns once it is gone
++    void Destroy()
++    {
++        _quitting = true;
++        SDL_QuitLooper(this);
++    }
++
+     bool QuitRequested()
+     {
++        if (_quitting) {
++            return true;
++        }
+         BMessage msg(BAPP_WINDOW_CLOSE_REQUESTED);
+         _PostWindowEvent(msg);
+ 
+@@ -288,6 +299,10 @@ class SDL_BWin : public BWindow
+         while (IsHidden()) {
+             BWindow::Show();
+         }
++        if (Lock()) {
++            _KeepOnScreen();
++            Unlock();
++        }
+         _shown = true;
+ 
+         BMessage msg(BAPP_SHOW);
+@@ -611,8 +626,20 @@ class SDL_BWin : public BWindow
+         }
+         if (_fullscreen)
+             _non_fullscreen_frame.OffsetTo(x, y);
+-        else
++        else {
+             MoveTo(x, y);
++            _KeepOnScreen();
++        }
++    }
++
++    /* A window, tab and border included, is kept on the screen, smaller if it
++       must be, as Haiku's own are: a program asks for a size in points, which
++       on a small or scaled screen can be more than there is, and SDL centres
++       it with its tab above the top. */
++    void _KeepOnScreen()
++    {
++        if (!_fullscreen)
++            MoveOnScreen(B_MOVE_IF_PARTIALLY_OFFSCREEN);
+     }
+ 
+     void _ResizeTo(BMessage *msg)
+@@ -626,8 +653,10 @@ class SDL_BWin : public BWindow
+         if (_fullscreen) {
+             _non_fullscreen_frame.right = _non_fullscreen_frame.left + w;
+             _non_fullscreen_frame.bottom = _non_fullscreen_frame.top + h;
+-        } else
++        } else {
+             ResizeTo(w, h);
++            _KeepOnScreen();
++        }
+     }
+ 
+     void _SetBordered(bool bEnabled)
+@@ -690,9 +719,6 @@ class SDL_BWin : public BWindow
+             if (fullscreen) {
+                 BScreen screen(this);
+                 BRect screenFrame = screen.Frame();
+-                printf("screen frame: ");
+-                screenFrame.PrintToStream();
+-                printf("\n");
+                 _bordered = Look() != B_NO_BORDER_WINDOW_LOOK;
+                 _resizable = !(Flags() & B_NOT_RESIZABLE);
+                 _non_fullscreen_frame = Frame();
+@@ -707,6 +733,7 @@ class SDL_BWin : public BWindow
+                 ResizeTo(_non_fullscreen_frame.Width(), _non_fullscreen_frame.Height());
+                 _SetBordered(_bordered);
+                 _SetResizable(_resizable);
++                _KeepOnScreen();
+             }
+         }
+     }
+@@ -728,6 +755,7 @@ class SDL_BWin : public BWindow
+ 
+     BRect *_prev_frame; // Previous position and size of the window
+     bool _fullscreen;
++    bool _quitting;
+     // valid only if fullscreen
+     BRect _non_fullscreen_frame;
+     bool _bordered;
+diff --git a/src/video/haiku/SDL_bframebuffer.cc b/src/video/haiku/SDL_bframebuffer.cc
+index 3d7024e..8d6d97a 100644
+--- a/src/video/haiku/SDL_bframebuffer.cc
++++ b/src/video/haiku/SDL_bframebuffer.cc
+@@ -69,12 +69,26 @@ bool HAIKU_CreateWindowFramebuffer(SDL_VideoDevice *_this, SDL_Window * window,
+     if (bitmap) {
+         delete bitmap;
+     }
+-    bitmap = new BBitmap(bwin->Bounds(), (color_space)bmode.space,
++    /* At least the screen's size. SDL's looper changes window->w and h as
++       app_server reports them: full screen, a window is first made smaller,
++       for a border it is losing, and it shrinks again as it leaves. Made to
++       the size of that instant, the bitmap is too small for the one SDL read
++       just before, and SDL refuses its pitch. It is drawn clipped to the
++       view, so a larger one shows the same. */
++    BRect frame = bwin->Bounds();
++    BRect screen = bscreen.Frame();
++    frame.right = frame.left + SDL_max(frame.Width(),
++        SDL_max(screen.Width(), (float)(window->w - 1)));
++    frame.bottom = frame.top + SDL_max(frame.Height(),
++        SDL_max(screen.Height(), (float)(window->h - 1)));
++    bitmap = new BBitmap(frame, (color_space)bmode.space,
+             false,    // Views not accepted
+             true);    // Contiguous memory required
+ 
+     if (bitmap->InitCheck() != B_OK) {
+         delete bitmap;
++        bwin->SetBitmap(NULL);
++        bwin->UnlockBuffer();
+         return SDL_SetError("Could not initialize back buffer!");
+     }
+ 
+@@ -101,7 +115,18 @@ bool HAIKU_UpdateWindowFramebuffer(SDL_VideoDevice *_this, SDL_Window * window,
+ 
+     SDL_BWin *bwin = _ToBeWin(window);
+ 
+-    bwin->PostMessage(BWIN_UPDATE_FRAMEBUFFER);
++    /* Drawn here and waited for. Posted to the window, as upstream does, the
++       frame is read by app_server whenever it gets to it, while the program
++       draws the next into the same bitmap. */
++    if (bwin->LockLooper()) {
++        SDL_BView *view = bwin->GetView();
++        BBitmap *bitmap = bwin->GetBitmap();
++        if (view != NULL && bitmap != NULL) {
++            view->DrawBitmap(bitmap, B_ORIGIN);
++            view->Sync();
++        }
++        bwin->UnlockLooper();
++    }
+ 
+     return true;
+ }
+diff --git a/src/video/haiku/SDL_bmodes.cc b/src/video/haiku/SDL_bmodes.cc
+index e099587..85085f9 100644
+--- a/src/video/haiku/SDL_bmodes.cc
++++ b/src/video/haiku/SDL_bmodes.cc
+@@ -170,11 +170,27 @@ SDL_PixelFormat HAIKU_ColorSpaceToSDLPxFormat(uint32 colorspace)
+     return SDL_PIXELFORMAT_UNKNOWN;
+ }
+ 
++/* air/OS scales its interface: windows are measured in points, the screen's
++   mode in pixels, two to a point at 200%. SDL sizes a window's framebuffer
++   from its bounds, so a display's modes are given in points too, by the
++   current mode's ratio of frame to pixels: the same at 100%. */
++static float _PointsPerPixel()
++{
++    BScreen screen;
++    display_mode current;
++    if (!screen.IsValid() || screen.GetMode(&current) != B_OK
++            || current.virtual_width == 0) {
++        return 1.0f;
++    }
++    return (screen.Frame().Width() + 1) / current.virtual_width;
++}
++
+ static void _BDisplayModeToSdlDisplayMode(display_mode *bmode, SDL_DisplayMode *mode)
+ {
+     SDL_zerop(mode);
+-    mode->w = bmode->virtual_width;
+-    mode->h = bmode->virtual_height;
++    const float scale = _PointsPerPixel();
++    mode->w = (int)(bmode->virtual_width * scale + 0.5f);
++    mode->h = (int)(bmode->virtual_height * scale + 0.5f);
+     get_refresh_rate(*bmode, &mode->refresh_rate_numerator, &mode->refresh_rate_denominator);
+ 
+ #if WRAP_BMODE
+diff --git a/src/video/haiku/SDL_bvideo.cc b/src/video/haiku/SDL_bvideo.cc
+index c9d1040..7ef1751 100644
+--- a/src/video/haiku/SDL_bvideo.cc
++++ b/src/video/haiku/SDL_bvideo.cc
+@@ -240,7 +240,10 @@ static bool HAIKU_SetRelativeMouseMode(bool enabled)
+     }
+ 
+ 	SDL_BWin *bewin = _ToBeWin(window);
+-	BView *_SDL_View = bewin->GetGLView();
++	BView *_SDL_View = NULL;
++#ifdef SDL_VIDEO_OPENGL
++	_SDL_View = bewin->GetGLView();
++#endif
+ 	if (!_SDL_View) {
+ 		_SDL_View = bewin->GetView();
+ 		if (!_SDL_View)
+diff --git a/src/video/haiku/SDL_bwindow.cc b/src/video/haiku/SDL_bwindow.cc
+index eee7eb8..c102b56 100644
+--- a/src/video/haiku/SDL_bwindow.cc
++++ b/src/video/haiku/SDL_bwindow.cc
+@@ -212,7 +212,8 @@ void HAIKU_DestroyWindow(SDL_VideoDevice *_this, SDL_Window * window)
+ {
+     _ToBeWin(window)->LockLooper();    // This MUST be locked
+     _GetBeLooper()->ClearID(_ToBeWin(window));
+-    _ToBeWin(window)->Quit();
++    _ToBeWin(window)->UnlockLooper();
++    _ToBeWin(window)->Destroy();
+     window->internal = NULL;
+ }
+ 

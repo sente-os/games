@@ -1,0 +1,229 @@
+diff --git a/apps/d2d/CMakeLists.txt b/apps/d2d/CMakeLists.txt
+index e9c037f..6dbb174 100644
+--- a/apps/d2d/CMakeLists.txt
++++ b/apps/d2d/CMakeLists.txt
+@@ -154,6 +154,9 @@ if(D2D_BUNDLED_FFMPEG)
+         else()
+             string(TOLOWER "${CMAKE_SYSTEM_NAME}" ffmpeg_os)
+         endif()
++        if(CMAKE_SYSROOT)
++            list(APPEND ffmpeg_options --sysroot=${CMAKE_SYSROOT})
++        endif()
+         list(APPEND ffmpeg_options --enable-cross-compile --target-os=${ffmpeg_os}
+             --arch=${CMAKE_SYSTEM_PROCESSOR} --cc=${CMAKE_C_COMPILER} --ar=${CMAKE_AR}
+             --nm=${CMAKE_NM} --ranlib=${CMAKE_RANLIB} --strip=${CMAKE_STRIP})
+@@ -416,3 +419,9 @@ d2d_check_headers(d2d_headers SUBDIRS audio devctl frontend input input/touch it
+ if(TARGET d2d_headers)
+     target_include_directories(d2d_headers SYSTEM PRIVATE ${OPENAL_INCLUDE_DIR})
+ endif()
++
++if (HAIKU)
++    # Haiku links a program as it does a library, and FFmpeg's Arm assembly
++    # then needs its own symbols bound within it.
++    target_link_options(d2d PRIVATE -Wl,-Bsymbolic)
++endif()
+diff --git a/apps/d2d/audio/audio.hpp b/apps/d2d/audio/audio.hpp
+index 157f3cf..b9b6318 100644
+--- a/apps/d2d/audio/audio.hpp
++++ b/apps/d2d/audio/audio.hpp
+@@ -188,7 +188,10 @@ struct Audio {
+         d2d::log::info("  OpenAL {} ({}, {})", alGetString(AL_VERSION), alGetString(AL_RENDERER), alGetString(AL_VENDOR));
+         direct_channels = alIsExtensionPresent("AL_SOFT_direct_channels") == AL_TRUE;
+     }
+-    ~Audio() {
++    ~Audio() { close(); }
++    // Before SDL_Quit, where OpenAL plays through SDL: that frees its stream,
++    // which alcCloseDevice would free again.
++    void close() {
+         video_stop();
+         for (auto* channel : { &voice, &music, &music_old, &ambience, &ambience_old, &ui_sounds, &rain, &quake_loop }) stop(*channel);
+         for (auto& channel : sfx) stop(channel);
+@@ -196,6 +199,9 @@ struct Audio {
+         alcMakeContextCurrent(nullptr);
+         if (ctx) alcDestroyContext(ctx);
+         if (dev) alcCloseDevice(dev);
++        ctx = nullptr;
++        dev = nullptr;
++        ok = false;
+     }
+     static std::optional<Decoded> decode(std::span<const std::byte> wav) {
+         SDL_AudioSpec spec{};
+diff --git a/apps/d2d/main.cpp b/apps/d2d/main.cpp
+index 9e44152..9d76017 100644
+--- a/apps/d2d/main.cpp
++++ b/apps/d2d/main.cpp
+@@ -646,7 +646,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
+                                          "The log has the details.",
+                                          load_error);
+         if (std::string_view(SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "") != "dummy")   // --headless: the log only
+-            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "d2d", message.c_str(), win.window);
++            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Diablo II", message.c_str(), win.window);
+         return 1;
+     }
+     Audio audio;
+@@ -2125,6 +2125,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
+     watchdog.join();
+     g_current_phase_ptr = nullptr;
+     gamepads.close();   // before SDL goes away, not at scope exit
++    audio.close();      // the same
+     SDL_Quit();
+     return 0;
+ }
+@@ -2201,10 +2202,9 @@ int main(int argc, char** argv) try {
+     // Per-user dir, thirdeye layout (components/userdir): d2d.cfg, save/,
+     // screenshots/. Config loads global -> ./ -> user, later wins.
+     const fs::path user_dir = d2d::userdir::user_dir("d2d");
+-    const fs::path save_dir = user_dir / "save";
++    fs::path save_dir;   // the game folder's Save, below, as the original's own
+     const fs::path shot_dir = user_dir / "screenshots";
+     std::error_code mk_ec;
+-    fs::create_directories(save_dir, mk_ec);
+     fs::create_directories(shot_dir, mk_ec);
+     d2d::log::open(user_dir / "d2d.log");
+     d2d::log::info("d2d {} — Diablo II re-implementation", d2d::build::kVersion);
+@@ -2283,6 +2283,16 @@ int main(int argc, char** argv) try {
+             return 1;
+         }
+         data_dir = found.dir;
++        // The characters of a copy played before are there already, whatever
++        // the case of the folder's name.
++        save_dir = data_dir / "Save";
++        std::error_code save_ec;
++        for (const auto& entry : fs::directory_iterator(data_dir, save_ec)) {
++            std::string name = entry.path().filename().string();
++            for (char& letter : name) if (letter >= 'A' && letter <= 'Z') letter = char(letter - 'A' + 'a');
++            if (name == "save" && entry.is_directory(save_ec)) { save_dir = entry.path(); break; }
++        }
++        fs::create_directories(save_dir, save_ec);
+         d2d::log::info("  Data dir: {} ({})", data_dir.string(), found.from);
+     }
+     // An explicit patch layer wins over the install's own patch_d2.mpq:
+@@ -2296,11 +2306,11 @@ int main(int argc, char** argv) try {
+     // -direct's loose files may carry the tables themselves.
+     if (const std::string why = options.direct ? std::string{} : d2d::install::patch_problem(data_dir, patch_layer); !why.empty()) {
+         const auto message = std::format("d2d needs Diablo II 1.14d's data, and the install at\n{}\nisn't: {}.\n\n"
+-                                         "In the launcher, click \"Fix: use LODPatch_114d.exe...\" and pick Blizzard's "
+-                                         "1.14d patch installer, or set `patch =` in d2d.cfg to it.",
++                                         "Put Blizzard's 1.14d patch installer, LODPatch_114d.exe, in that folder "
++                                         "and start the game again.",
+                                          data_dir.string(), why);
+         d2d::log::error("{}", message);
+-        if (!headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "d2d", message.c_str(), nullptr);
++        if (!headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Diablo II", message.c_str(), nullptr);
+         return 1;
+     }
+ 
+@@ -2314,7 +2324,7 @@ int main(int argc, char** argv) try {
+                                          "Check that its MPQ files are complete, readable copies from Diablo II. "
+                                          "The log has the details:\n{}",
+                                          data_dir.string(), (user_dir / "d2d.log").string());
+-        if (!headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "d2d", message.c_str(), nullptr);
++        if (!headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Diablo II", message.c_str(), nullptr);
+         return 1;
+     }
+     // patch_problem trusts a named patch file; what loaded is the proof. A
+@@ -2323,11 +2333,11 @@ int main(int argc, char** argv) try {
+     if (!options.direct && !scene->mpqs.try_read(R"(data\global\excel\MonStats2.txt)")) {
+         const auto message = std::format("d2d needs Diablo II 1.14d's data, and none loaded from\n{}\n"
+                                          "(no MonStats2.txt: these tables predate 1.10).\n\n"
+-                                         "In the launcher, click \"Fix: use LODPatch_114d.exe...\" and pick Blizzard's "
+-                                         "1.14d patch installer. The log has what was tried:\n{}",
++                                         "Put Blizzard's 1.14d patch installer, LODPatch_114d.exe, in that folder "
++                                         "and start the game again. The log has what was tried:\n{}",
+                                          patch_layer.empty() ? data_dir.string() : patch_layer.string(), (user_dir / "d2d.log").string());
+         d2d::log::error("{}", message);
+-        if (!headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "d2d", message.c_str(), nullptr);
++        if (!headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Diablo II", message.c_str(), nullptr);
+         return 1;
+     }
+     // The rest loads while the title shows (run_windowed waits before the menus).
+@@ -2430,7 +2440,7 @@ int main(int argc, char** argv) try {
+     g_start_cam_y    = start_cam_y;
+     g_scale          = std::clamp(scale, 1, 8);   // cfg value isn't CLI-checked
+     g_fps_cap        = std::clamp(fps_cap, 0, 1000);
+-    g_fullscreen     = cfg["fullscreen"] == "1";
++    g_fullscreen     = options.fullscreen || (cfg["fullscreen"] == "1" && !options.windowed);
+     g_widescreen     = cfg["widescreen"] == "1" || cli_widescreen || view_width > 0;
+ #if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
+     // A phone or tablet is wider than 4:3: the game view fills it, the touch
+diff --git a/apps/d2d/options.cpp b/apps/d2d/options.cpp
+index 91b4c20..f1bbeac 100644
+--- a/apps/d2d/options.cpp
++++ b/apps/d2d/options.cpp
+@@ -31,7 +31,9 @@ std::optional<int> parse_options(int argc, char** argv, Options& options) {
+         ->check(CLI::Range(int(kScreenWidth), kMaxViewWidth));
+     app.add_flag  ("--widescreen", options.widescreen,
+                    "Widen the in-game view to the window's aspect (menus stay 800x600)");
+-    app.add_option("--data", options.data_dir,
++    app.add_flag  ("--windowed", options.windowed, "Play in a window, whatever d2d.cfg says");
++    app.add_flag  ("--fullscreen", options.fullscreen, "Play full screen, whatever d2d.cfg says");
++    app.add_option("data,--data", options.data_dir,
+                    "D2 MPQ directory (else $D2_MPQ_DIR, d2data.mpq beside d2d or in ./, d2d.cfg data =)");
+     const auto* touch_flag = app.add_flag("--touch-controls", options.touch_controls, "Show the touch control prototype");
+     app.add_flag  ("--headless", options.headless,
+diff --git a/apps/d2d/options.hpp b/apps/d2d/options.hpp
+index 2c2d5f2..fbf092d 100644
+--- a/apps/d2d/options.hpp
++++ b/apps/d2d/options.hpp
+@@ -42,6 +42,7 @@ struct Options {
+     std::string game_exe;
+     int start_cam_x = -1;
+     int start_cam_y = -1;
++    bool windowed = false, fullscreen = false;   // over d2d.cfg's `fullscreen`
+     std::vector<std::string> ignored;     // a warning per game.exe switch d2d accepted and didn't translate
+ };
+ 
+diff --git a/apps/d2d/window.hpp b/apps/d2d/window.hpp
+index f8cc379..52a92d0 100644
+--- a/apps/d2d/window.hpp
++++ b/apps/d2d/window.hpp
+@@ -79,7 +79,7 @@ struct Window {
+         SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "1");   // fullscreen alone only dims it
+ #endif
+         view_w = width_;
+-        window = SDL_CreateWindow("d2d", (window_width > 0 ? window_width : width_) * scale, height_ * scale,
++        window = SDL_CreateWindow("Diablo II", (window_width > 0 ? window_width : width_) * scale, height_ * scale,
+                                   SDL_WINDOW_HIGH_PIXEL_DENSITY | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0) | (resizable ? SDL_WINDOW_RESIZABLE : 0));
+         if (!window) { d2d::log::error("SDL_CreateWindow: {}", SDL_GetError()); return false; }
+         set_icon(window);
+diff --git a/components/devctl/CMakeLists.txt b/components/devctl/CMakeLists.txt
+index 3932795..70fce4e 100644
+--- a/components/devctl/CMakeLists.txt
++++ b/components/devctl/CMakeLists.txt
+@@ -5,6 +5,9 @@
+ add_library(devctl STATIC devctl.cpp)
+ target_include_directories(devctl PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+ target_compile_features(devctl PUBLIC cxx_std_${CMAKE_CXX_STANDARD})
++if (HAIKU)   # its sockets are a library of their own
++    target_link_libraries(devctl PRIVATE network)
++endif()
+ if(WIN32)
+     target_link_libraries(devctl PRIVATE ws2_32)
+ endif()
+diff --git a/components/net/CMakeLists.txt b/components/net/CMakeLists.txt
+index 58a2388..77ab328 100644
+--- a/components/net/CMakeLists.txt
++++ b/components/net/CMakeLists.txt
+@@ -7,6 +7,9 @@ add_library(net STATIC join.cpp lan.cpp net_log.cpp tcp.cpp)
+ target_include_directories(net PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+ target_link_libraries(net PUBLIC d2gs)
+ target_compile_features(net PUBLIC cxx_std_${CMAKE_CXX_STANDARD})
++if (HAIKU)   # its sockets are a library of their own
++    target_link_libraries(net PRIVATE network)
++endif()
+ if (WIN32)
+     target_link_libraries(net PRIVATE ws2_32)
+ endif()
+diff --git a/components/userdir/userdir.hpp b/components/userdir/userdir.hpp
+index b66cb98..a24a5f5 100644
+--- a/components/userdir/userdir.hpp
++++ b/components/userdir/userdir.hpp
+@@ -71,6 +71,8 @@ inline fs::path user_dir(std::string_view app) {
+     const fs::path base = home ? fs::path(home) : fs::path(".");
+ #  if defined(__APPLE__)
+     return base / "Library" / "Preferences" / app;
++#  elif defined(__HAIKU__)
++    return base / "config" / "settings" / (app == "d2d" ? std::string_view("D2Decomp") : app);
+ #  else
+     if (const char* xdg = std::getenv("XDG_CONFIG_HOME"); xdg && *xdg) {
+         const fs::path xdg_path(xdg);
