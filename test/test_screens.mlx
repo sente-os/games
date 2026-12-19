@@ -762,6 +762,7 @@ let uninstalls_files =
       Headless.press t "Uninstall and keep files";
       did t c [ "uninstall julius" ];
       exists (games c "Caesar III/save");
+      shows t {|button "Install"|};
       Headless.press t "Install";
       did t c [ "install julius" ];
       shows t {|button "Uninstall"|};
