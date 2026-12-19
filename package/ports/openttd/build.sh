@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=openttd VERSION=15.3 REVISION=4
+NAME=openttd VERSION=15.3 REVISION=5
 SUMMARY="OpenTTD, a transport company simulation"
 DESCRIPTION="Builds a transport company of trains, road vehicles, ships and \
 aircraft, after Transport Tycoon Deluxe: in a window or full screen, alone or \

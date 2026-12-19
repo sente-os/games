@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=ioquake3 VERSION=1.36_20261104 REVISION=4
+NAME=ioquake3 VERSION=1.36_20261104 REVISION=5
 SUMMARY="ioquake3, an engine for Quake III Arena"
 DESCRIPTION="Plays Quake III Arena and Team Arena, the arena shooters, from the \
 files of an installed copy: in a window or full screen, alone against bots or \

@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=counter_strike VERSION=20261207 REVISION=10
+NAME=counter_strike VERSION=20261207 REVISION=11
 SUMMARY="Counter-Strike, on Xash3D FWGS"
 DESCRIPTION="Plays Counter-Strike, the team shooter, from the files of an \
 installed copy of Half-Life: its rules, weapons and HUD, as FWGS's cs16-client \

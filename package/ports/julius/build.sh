@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=julius VERSION=1.8.0 REVISION=9
+NAME=julius VERSION=1.8.0 REVISION=10
 SUMMARY="Julius, an open engine for Caesar III"
 DESCRIPTION="Plays Caesar III, the city-building game of ancient Rome, from the \
 files of an installed copy: in a window or full screen, at any resolution. A game \
