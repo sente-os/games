@@ -66,6 +66,10 @@ package/      its package's build and icons; src/, the player
   where Games looks for it, and it shows nowhere else. Its page is read from
   the repository's `games/`; while the repository is enabled, a game it has no
   package of for this computer, and that is not installed, is left out.
+- An engine is a port, its recipe and page in `package/ports/`, built from its
+  authors' release with the one SDL2 or SDL3 here: Lovat too, though it is our
+  own, from a release of `sente-os/lovat`. So a fix to SDL reaches each by
+  raising its `REVISION`.
 - A native game's files are its player's own, asked for once, unless its makers
   give them to anyone: its page's `info` then has a `download` line for each,
   read by `games/downloads.ml`, a piece of their own archive with its place,
