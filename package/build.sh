@@ -1,14 +1,9 @@
 #!/bin/bash
-NAME=games VERSION=0.5.0 REVISION=1
-SUMMARY="Games, which plays console and PC games"
-DESCRIPTION="Plays Mega Drive, Master System and Game Gear games with the \
-Genesis Plus GX emulator, NES games with FCEUmm and Nintendo 64 games with \
-Mupen64Plus-Next, from a library of their covers and descriptions: in a window \
-or full screen, from the keyboard or game pads such as the PlayStation 4 \
-controller, each button set in its Controls window. The library offers the \
-PC games of Sente's repository, such as Caesar III, each with its page and \
-installed from it, its settings the emulators, and writes each game's \
-details on its file, for Tracker's columns and queries."
+NAME=games VERSION=0.6.0 REVISION=1
+SUMMARY="A game library and launcher"
+DESCRIPTION="Browse and play console and PC games from one library. See \
+their covers, descriptions and screenshots, set up the keyboard or a \
+gamepad, and install the emulators you need."
 CATEGORIES="games"
 LICENSE="MIT;MPL v2.0" COPYRIGHT="2026 Sente"
 HOMEPAGE="https://getsente.io"

@@ -30,6 +30,9 @@ val make :
     covers of [aspect] unless given: a window whose pages have covers of several
     shapes gives each page the same two. *)
 
+val box : float
+(** A game box's shape, its width to its height: [aspect] unless given. *)
+
 val narrowest : float -> float
 (** How wide three columns of covers of the shape are, in ems. *)
 

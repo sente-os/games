@@ -1,21 +1,27 @@
 # Games
 
-A library of games for [Haiku](https://www.haiku-os.org) and [air/OS](https://airos.works).
-Old consoles and PC games on one shelf: open one and play.
+**A game library and launcher for [Haiku](https://www.haiku-os.org).**
+
+Games keeps Mega Drive, Master System, Game Gear, NES and Nintendo 64 games
+together with PC games, in one library. Each game has a page of its own, with
+its cover, description and screenshots. Console games play from the keyboard or
+a gamepad, with every button yours to set, and a missing emulator installs from
+the game's page. PC games install from theirs, some with the files of your own
+copy.
 
 [![ci](https://img.shields.io/github/actions/workflow/status/sente-os/games/ci.yml?branch=main&label=ci)](https://github.com/sente-os/games/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/sente-os/games?label=release)](https://github.com/sente-os/games/releases)
 [![licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
-![Haiku and air/OS](https://img.shields.io/badge/for-Haiku%20%C2%B7%20air%2FOS-f2cb5c)
+![For Haiku](https://img.shields.io/badge/for-Haiku-f2cb5c)
 
 <p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/games/screenshot-2.png" width="820" alt="The PC games in Games, as boxes on a shelf"></p>
 
 ## Features
 
 - **Consoles**: Mega Drive, Master System, Game Gear, NES and Nintendo 64.
-- **PC games**: each installed from its page.
+- **PC games**: each installed from its page, some with the files or the installer of your own copy.
 - **A page for each game**: its cover, what it is about, and its screenshots.
-- **Keyboard or game pad**: every button yours to set.
+- **Keyboard or gamepad**: every button of a console's pad yours to set.
 
 <p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/games/screenshot-3.png" width="820" alt="OpenTTD's page in Games"></p>
 
@@ -30,7 +36,7 @@ pkgman add-repo https://pkg.getsente.io/haiku/x86_64
 pkgman install games
 ```
 
-On air/OS, 64-bit ARM:
+On [air/OS](https://airos.works), 64-bit ARM:
 
 ```sh
 pkgman add-repo https://pkg.getsente.io/airos/arm64

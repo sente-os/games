@@ -30,22 +30,22 @@
 (package
  (name games)
  (allow_empty)
- (synopsis "A library and player of games, for Haiku and air/OS")
+ (synopsis "A game library and launcher for Haiku")
  (depends
   (ocaml
    (>= 5.5))
   (guitype
    (and
-    (>= 0.6.0)
-    (< 0.7.0)))
+    (>= 0.7.0)
+    (< 0.8.0)))
   (guitype-web
    (and
-    (>= 0.6.0)
-    (< 0.7.0)))
+    (>= 0.7.0)
+    (< 0.8.0)))
   (ppx_guitype
    (and
-    (>= 0.6.0)
-    (< 0.7.0)))
+    (>= 0.7.0)
+    (< 0.8.0)))
   (eio
    (>= 1.5))
   (eio_main
