@@ -4,6 +4,7 @@ type native = {
   signature : string;
   data : string option;
   data_check : string option;
+  data_help : string option;
   downloads : Downloads.file list;
   pictures : string list;
   window : string list;

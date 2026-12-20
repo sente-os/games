@@ -49,7 +49,8 @@ let copy ~player ~folder ~name ~signature =
                 Out_channel.with_open_gen
                   [ Open_wronly; Open_creat; Open_trunc; Open_binary ]
                   0o755 path (fun oc ->
-                    Out_channel.output_string oc (In_channel.input_all ic))))
+                    Out_channel.output_string oc (In_channel.input_all ic);
+                    Out_channel.flush oc)))
       in
       match made with
       | Error _ as e -> e

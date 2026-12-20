@@ -1,0 +1,15 @@
+(library
+ (name games_screens)
+ (libraries
+  games
+  guitype
+  views
+  guitype.haiku
+  guitype-web
+  eio
+  eio.unix
+  logs
+  mtime
+  ptime)
+ (preprocess
+  (pps ppx_guitype)))

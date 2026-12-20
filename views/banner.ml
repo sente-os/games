@@ -3,7 +3,14 @@ module Color = Guitype.Color
 module Drawing = Guitype.Drawing
 module Canvas = Guitype.Canvas
 
-let height = 16.
+(* A picture's banner is as wide for its height as the pictures are cut, so all
+   of one shows at any width: 1920 by 620, as Steam's are. An icon's is no
+   taller than it needs. *)
+let picture_shape = 620. /. 1920.
+let icon_height = 16.
+
+(* A logo or a cover keeps its size as the picture grows. *)
+let tallest_over = 13.
 let black = Drawing.Rgb Color.black
 let white = Drawing.Rgb Color.white
 
@@ -22,10 +29,10 @@ let draw_background ({ width; height; _ } : Drawing.size) picture =
   [
     Drawing.picture picture whole;
     Drawing.gradient whole
-      ({ x = 0.; y = height *. 0.45 }, Faded (Panel, 0.))
+      ({ x = 0.; y = height *. 0.6 }, Faded (Panel, 0.))
       ({ x = 0.; y = height }, Panel);
     Drawing.gradient whole
-      ({ x = 0.; y = 0. }, Faded (black, 0.43))
+      ({ x = 0.; y = 0. }, Faded (black, 0.65))
       ({ x = width *. 0.6; y = 0. }, Faded (black, 0.));
   ]
 
@@ -35,11 +42,12 @@ let draw ~background ~logo ~cover ~icon ~title
   let background = picture background in
   let margin = em *. 1.5 in
   let area : Drawing.rect =
+    let bottom = height -. margin in
     {
       left = margin;
-      top = margin;
+      top = Float.max margin (bottom -. (em *. tallest_over));
       right = width *. 0.45;
-      bottom = height -. margin;
+      bottom;
     }
   in
   let titled left y =
@@ -78,6 +86,9 @@ let make ?(background = R.Const None) ?(logo = R.Const None)
       ~title:(String.concat "" (List.map R.get children))
       size
   in
-  Canvas.make ~width:(Const 20.)
-    ~height:(Const (fun _ -> height))
-    ~draw:(Const draw) ()
+  let height { Drawing.width; em; _ } =
+    match R.get icon with
+    | Some _ -> icon_height
+    | None -> width /. em *. picture_shape
+  in
+  Canvas.make ~width:(Const 20.) ~height:(Const height) ~draw:(Const draw) ()

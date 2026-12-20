@@ -109,7 +109,8 @@ let copy ~from ~into =
   let copy_all ic oc =
     let rec loop () =
       match In_channel.input ic chunk 0 (Bytes.length chunk) with
-      | 0 -> ()
+      (* Heard here, as one that only its closing refuses would not be. *)
+      | 0 -> Out_channel.flush oc
       | n ->
           Out_channel.output oc chunk 0 n;
           loop ()

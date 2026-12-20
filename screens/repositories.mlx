@@ -16,47 +16,6 @@ type status = Idle | Working of string
    kept to be enabled again. *)
 type repository = { name : string; url : string; enabled : bool }
 
-(* The repositories a person has had, enabled or not, as Haiku's own
-   Repositories preferences keep them, in its file: a repository disabled in
-   one is there to be enabled in the other. *)
-let known_file () =
-  Filename.concat (Files.folder Settings) "Repositories_settings"
-
-let known () =
-  match Haiku.Message.read (known_file ()) with
-  | Error (`Storage _) -> []
-  | Ok message ->
-      let strings field =
-        List.filter_map
-          (function
-            | Haiku.Message.String s -> Some s
-            | Int32 _ | Int64 _ | Bool _ | Float _ | Rect _ | Message _ -> None)
-          (Haiku.Message.find field message)
-      in
-      List.of_seq
-        (Seq.zip
-           (List.to_seq (strings "repo_name"))
-           (List.to_seq (strings "repo_url")))
-
-let keep_known known =
-  let others =
-    match Haiku.Message.read (known_file ()) with
-    | Error (`Storage _) -> []
-    | Ok message ->
-        List.filter
-          (fun (field, _) ->
-            not (String.equal field "repo_name" || String.equal field "repo_url"))
-          message
-  in
-  let strings field pick =
-    List.map
-      (fun repository -> (field, Haiku.Message.String (pick repository)))
-      known
-  in
-  Result.map_error Haiku.error_to_string
-    (Haiku.Message.write (known_file ())
-       (others @ strings "repo_name" fst @ strings "repo_url" snd))
-
 (* The system's, enabled, then those only known, by name; one URL once. *)
 let listed ~enabled ~known =
   let add ~enabled found (name, url) =
@@ -83,12 +42,22 @@ let packages_text ~(repositories : Package_kit.repository list) r =
     | 1 -> "1 package"
     | n -> Printf.sprintf "%d packages" n
 
+(* What the window holds: a card's contents for each repository, and the row
+   that adds one. Apart from the window, as a card answers a click anywhere on
+   it, and a test could press nothing in one. *)
+type parts = {
+  all : repository list R.accessor;
+  card : repository R.accessor -> View.t;
+  new_repository : View.t;
+}
+
 (* [work ~doing f] does [f] in its turn, saying [doing] meanwhile, and reads
    the repositories again once it is done. *)
-let window ~(repositories : Package_kit.repository list R.accessor)
-    ~(status : status R.accessor) ~work ~close =
+let parts ~(packages : Computer.packages)
+    ~(repositories : Package_kit.repository list R.accessor)
+    ~(status : status R.accessor) ~work =
   let ( let* ) = Result.bind in
-  let known_now, set_known = R.create_signal (known ()) in
+  let known_now, set_known = R.create_signal (packages.known ()) in
   let all =
     R.create_memo (fun () ->
         listed
@@ -112,7 +81,7 @@ let window ~(repositories : Package_kit.repository list R.accessor)
   let keep repositories =
     Result.map
       (fun () -> R.set set_known repositories)
-      (keep_known repositories)
+      (packages.keep_known repositories)
   in
   let without url =
     List.filter (fun (_, u) -> not (String.equal u url)) (R.get known_now)
@@ -131,7 +100,7 @@ let window ~(repositories : Package_kit.repository list R.accessor)
              https://pkg.getsente.io/airos/arm64."
             url
         else Package_kit.error_to_string e)
-      (Package_kit.add_repository url)
+      (packages.add_repository url)
   in
   let add () =
     let url = String.trim (R.get adding) in
@@ -165,7 +134,7 @@ let window ~(repositories : Package_kit.repository list R.accessor)
         ~doing:("Disabling " ^ r.name ^ "…")
         (fun () ->
           let* () = keep ((r.name, r.url) :: without r.url) in
-          said (Package_kit.remove_repository r.name))
+          said (packages.remove_repository r.name))
   in
   let remove r =
     let text =
@@ -181,47 +150,39 @@ let window ~(repositories : Package_kit.repository list R.accessor)
         ~doing:("Deleting " ^ r.name ^ "…")
         (fun () ->
           let* () =
-            if r.enabled then said (Package_kit.remove_repository r.name)
+            if r.enabled then said (packages.remove_repository r.name)
             else Ok ()
           in
           keep (without r.url))
     end
   in
-  let tile repository =
+  let card repository =
     let r () = (R.get repository : repository) in
-    <Tile on_click=ignore>
-      <Row>
-        <Column spacing=No_spacing>
-          <Tile.Name>(r ()).name</Tile.Name>
-          <Tile.Text>(r ()).url</Tile.Text>
-          <Tile.Text>
-            (match R.get status with
-            | Working doing when String.equal (R.get acting) (r ()).url -> doing
-            | Working _ | Idle ->
-                packages_text ~repositories:(R.get repositories) (r ()))
-          </Tile.Text>
-        </Column>
-        (* Set again as each piece of work ends: one that failed leaves
+    <Row>
+      <Column spacing=No_spacing>
+        <Tile.Name>(r ()).name</Tile.Name>
+        <Tile.Text>(r ()).url</Tile.Text>
+        <Tile.Text>
+          (match R.get status with
+          | Working doing when String.equal (R.get acting) (r ()).url -> doing
+          | Working _ | Idle ->
+              packages_text ~repositories:(R.get repositories) (r ()))
+        </Tile.Text>
+      </Column>
+      (* Set again as each piece of work ends: one that failed leaves
            the box as the click made it. *)
-        <Checkbox
-          enabled=(not (working ()))
-          checked=(match R.get status with Idle | Working _ -> (r ()).enabled)
-          on_toggle=(fun enabled -> use (r ()) enabled)>
-          "Enabled"
-        </Checkbox>
-        <Button enabled=(not (working ())) on_click=(fun () -> remove (r ()))>
-          "Delete"
-        </Button>
-      </Row>
-    </Tile>
+      <Checkbox
+        enabled=(not (working ()))
+        checked=(match R.get status with Idle | Working _ -> (r ()).enabled)
+        on_toggle=(fun enabled -> use (r ()) enabled)>
+        "Enabled"
+      </Checkbox>
+      <Button enabled=(not (working ())) on_click=(fun () -> remove (r ()))>
+        "Delete"
+      </Button>
+    </Row>
   in
-  <Window
-    title="Repositories"
-    size=(48., 0.)
-    resizable=false
-    shortcuts=[ (Key.Escape, close) ]
-    on_close=close>
-    <For key=(fun r -> r.url) each=(R.get all)>tile</For>
+  let new_repository =
     <Row>
       <Text_field
         label="New repository:"
@@ -233,4 +194,22 @@ let window ~(repositories : Package_kit.repository list R.accessor)
         "Add"
       </Button>
     </Row>
+  in
+  { all; card; new_repository }
+
+let window ~packages ~repositories ~status ~work ~close =
+  let { all; card; new_repository } =
+    parts ~packages ~repositories ~status ~work
+  in
+  let tile repository =
+    let contents = card repository in
+    <Tile on_click=ignore>contents</Tile>
+  in
+  <Window
+    title="Repositories"
+    size=(48., 0.)
+    resizable=false
+    shortcuts=[ (Key.Escape, close) ]
+    on_close=close>
+    <For key=(fun r -> r.url) each=(R.get all)>tile</For> new_repository
   </Window>

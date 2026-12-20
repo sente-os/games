@@ -1,0 +1,1265 @@
+(* Games' window on a computer that is not there, used as a person would. *)
+
+open Guitype
+module R = Reactive
+module G = Games
+module P = Guitype_haiku.Package_kit
+module Browser = Games_screens.Browser
+module Computer = Games_screens.Computer
+module Repositories = Games_screens.Repositories
+module Clock = Eio_mock.Clock.Mono
+
+(* What the computer has and does, for a test to change. *)
+type computer = {
+  root : string;  (** The folder everything it keeps is in. *)
+  clock : Clock.t;
+  mutable sente : string list option;
+      (** The packages Sente's repository offers, while it is enabled. *)
+  mutable others : (string * string) list;  (** The other repositories. *)
+  mutable known : (string * string) list;
+  mutable installed : string list;
+  mutable running : string list;  (** The ids of the programs that run. *)
+  mutable changes : int;  (** Of packages and repositories, by anyone. *)
+  mutable takes_too : string list;  (** What an uninstall takes along. *)
+  mutable fails : string option;  (** Why whatever is asked for fails. *)
+  mutable trash_fails : string option;
+  mutable during : (P.progress -> unit) -> unit;  (** A change, going on. *)
+  mutable pictures : bool;  (** Whether the web has any. *)
+  mutable piece : G.Downloads.get;
+  mutable unpacker : string option;  (** The program, once installed. *)
+  mutable covers : string list;  (** The files given one. *)
+  mutable done_ : string list;  (** What was done, newest first. *)
+}
+
+let sente_url = "https://pkg.example.org/arm64"
+let at c name = Filename.concat c.root name
+let games c name = at c ("games/" ^ name)
+let note c what = c.done_ <- what :: c.done_
+
+let write path text =
+  Out_channel.with_open_bin path (fun out -> Out_channel.output_string out text)
+
+let rec remove path =
+  if (Unix.lstat path).st_kind = S_DIR then begin
+    Array.iter
+      (fun name -> remove (Filename.concat path name))
+      (Sys.readdir path);
+    Sys.rmdir path
+  end
+  else Sys.remove path
+
+let in_folder f =
+  let folder = Filename.temp_dir "games" "screens" in
+  Fun.protect ~finally:(fun () -> remove folder) (fun () -> f folder)
+
+let emulators = List.map (fun (e : G.Emulator.t) -> e.package) G.Emulator.all
+
+(* Solitaire needs nothing more; Caesar III its player's own files; Xonotic
+   files its makers give, in two pieces of five bytes. *)
+let catalogue =
+  let digest text = Digest.BLAKE256.(to_hex (string text)) in
+  [
+    ( "solitaire",
+      [
+        "title\tSolitaire";
+        "developer\tSente";
+        "genre\tCards; Patience";
+        "released\t2026-11-02";
+        "description\tKlondike, first.";
+        "pictures\tcover.jpg";
+        "full-screen\t--full";
+      ] );
+    ( "julius",
+      [
+        "title\tCaesar III";
+        "data\tCaesar III";
+        "data-check\tC3.eng";
+        "window\t--windowed";
+      ] );
+    ( "xonotic",
+      [
+        "title\tXonotic";
+        "data\tXonotic";
+        "download\tdata/one https://x.example.org/all.zip 10 5 "
+        ^ digest "first";
+        "download\tdata/two https://x.example.org/all.zip 20 5 "
+        ^ digest "other";
+      ] );
+  ]
+
+let pc_games = List.map fst catalogue
+
+let add_to_catalogue c (package, info) =
+  let folder = at c ("cache/Catalogue/" ^ package) in
+  Sys.mkdir folder 0o755;
+  write
+    (Filename.concat folder "info")
+    (String.concat "\n"
+       ([ "signature\tapplication/x-vnd." ^ package; "program\t" ^ package ]
+       @ info));
+  Out_channel.with_open_gen [ Open_append; Open_creat ] 0o644
+    (at c "cache/Catalogue/index") (fun out ->
+      Out_channel.output_string out (package ^ "\n"))
+
+let computer root clock =
+  let c =
+    {
+      root;
+      clock;
+      sente = Some (emulators @ pc_games @ [ "innoextract" ]);
+      others = [];
+      known = [];
+      installed = emulators;
+      running = [];
+      changes = 0;
+      takes_too = [];
+      fails = None;
+      trash_fails = None;
+      during = (fun _on_progress -> ());
+      pictures = false;
+      piece = (fun ~url:_ ~offset:_ ~length:_ _write -> Error (`Refused "no"));
+      unpacker = None;
+      covers = [];
+      done_ = [];
+    }
+  in
+  List.iter
+    (fun name -> Sys.mkdir (at c name) 0o755)
+    [
+      "settings";
+      "games";
+      "cache";
+      "cache/Catalogue";
+      "data";
+      "programs";
+      "installed";
+    ];
+  List.iter (add_to_catalogue c) catalogue;
+  c
+
+let package name : P.package =
+  {
+    name;
+    version = "1.0-1";
+    summary = "";
+    description = "";
+    urls = [];
+    provides = [];
+    copyrights = [ "2026 Somebody" ];
+    licenses = [ "MIT" ];
+  }
+
+let repositories c : P.repository list =
+  let repository packages (name, base_url) : P.repository =
+    { name; base_url; identifier = name; packages = List.map package packages }
+  in
+  List.map (repository [ "one" ]) c.others
+  @ List.map
+      (fun packages -> repository packages ("Sente", sente_url))
+      (Option.to_list c.sente)
+
+let verb : P.change -> string = function
+  | Install -> "install"
+  | Uninstall -> "uninstall"
+  | Update -> "update"
+
+let or_fails c error answer =
+  match c.fails with Some why -> Error (error why) | None -> Ok (answer ())
+
+let kit why = `Package_kit why
+
+(* Package Kit's part: the plan asked about, and then carried out. *)
+let change c (change : P.change) names ~confirm ~on_progress =
+  let plan : P.plan =
+    match change with
+    | Install | Update -> { install = names; uninstall = [] }
+    | Uninstall -> { install = []; uninstall = names @ c.takes_too }
+  in
+  if not (confirm plan) then Error `Declined
+  else begin
+    c.during on_progress;
+    or_fails c kit (fun () ->
+        note c (verb change ^ " " ^ String.concat " " names);
+        c.installed <-
+          plan.install
+          @ List.filter
+              (fun name -> not (List.mem name plan.uninstall))
+              c.installed)
+  end
+
+let this c : Computer.t =
+  let named_sente name = String.equal name "Sente" in
+  {
+    folders =
+      {
+        settings = at c "settings";
+        games = at c "games";
+        cache = at c "cache";
+        data = at c "data";
+        programs = at c "programs";
+        installed = at c "installed";
+      };
+    packages =
+      {
+        repositories = (fun () -> Ok (repositories c));
+        installed = (fun () -> Ok (List.map package c.installed));
+        change = change c;
+        refresh = (fun _name -> Ok ());
+        add_repository =
+          (fun url ->
+            or_fails c kit (fun () ->
+                note c ("add " ^ url);
+                if String.equal url sente_url then begin
+                  c.sente <- Some (emulators @ pc_games);
+                  "Sente"
+                end
+                else begin
+                  c.others <- ("Other", url) :: c.others;
+                  "Other"
+                end));
+        remove_repository =
+          (fun name ->
+            or_fails c kit (fun () ->
+                note c ("remove " ^ name);
+                if named_sente name then c.sente <- None
+                else
+                  c.others <-
+                    List.filter
+                      (fun (other, _) -> not (String.equal other name))
+                      c.others));
+        known = (fun () -> c.known);
+        keep_known =
+          (fun known ->
+            c.known <- known;
+            Ok ());
+        has_emulator = (fun e -> List.mem e.package c.installed);
+        unpacker =
+          (fun () ->
+            if List.mem "innoextract" c.installed then c.unpacker else None);
+        changed = (fun () -> [ ("packages", Float.of_int c.changes) ]);
+      };
+    web =
+      {
+        catalogue = (fun ~url:_ ~cache:_ -> Ok ());
+        picture =
+          (fun ~url:_ file ->
+            if c.pictures then begin
+              ignore
+                (List.fold_left
+                   (fun above name ->
+                     let folder = Filename.concat above name in
+                     if not (Sys.file_exists folder) then Sys.mkdir folder 0o755;
+                     folder)
+                   (at c "cache")
+                   [
+                     Filename.basename
+                       (Filename.dirname (Filename.dirname file));
+                     Filename.basename (Filename.dirname file);
+                   ]
+                  : string);
+              Ok (write file "a picture")
+            end
+            else Error (`Download "no network here"));
+        piece =
+          (fun ~url ~offset ~length write -> c.piece ~url ~offset ~length write);
+      };
+    programs =
+      {
+        activate =
+          (fun id ->
+            let runs = List.mem id c.running in
+            if runs then note c ("front " ^ id);
+            runs);
+        start =
+          (fun ~arguments path ->
+            or_fails c
+              (fun why -> `Launch why)
+              (fun () ->
+                note c
+                  (String.concat " "
+                     ("start" :: Filename.basename path :: arguments))));
+        send =
+          (fun _id ~name fields ->
+            let said =
+              List.map
+                (function
+                  | field, Message.String text -> field ^ "=" ^ text
+                  | field, _ -> field)
+                fields
+            in
+            Ok (note c (String.concat " " ("send" :: name :: said))));
+        player = (fun ~name ~signature:_ -> Ok (at c name));
+      };
+    files =
+      {
+        trash =
+          (fun path ->
+            match c.trash_fails with
+            | Some why -> Error (`Storage why)
+            | None ->
+                note c ("trash " ^ Filename.basename path);
+                if Sys.file_exists path then remove path;
+                Ok ());
+        reveal = (fun path -> Ok (note c ("reveal " ^ Filename.basename path)));
+        set_cover =
+          (fun path ~picture:_ ->
+            c.covers <- Filename.basename path :: c.covers);
+      };
+    notify = (fun ~id:_ text -> note c ("notify " ^ text));
+    clock = (c.clock :> Eio.Time.Mono.ty Eio.Resource.t);
+  }
+
+(* The screen once it is [ready], or as it is after two seconds, for the check
+   to show: files are copied and packages read in threads of their own. *)
+let wait_for = ref (fun (_ : Headless.t) (_ : unit -> bool) -> ())
+
+let contains text part =
+  let n = String.length part in
+  let rec from i =
+    i + n <= String.length text
+    && (String.equal (String.sub text i n) part || from (i + 1))
+  in
+  from 0
+
+let shows t text =
+  !wait_for t (fun () -> contains (Headless.screen t) text);
+  if not (contains (Headless.screen t) text) then
+    Alcotest.failf "no %S on:\n%s" text (Headless.screen t)
+
+let hides t text =
+  !wait_for t (fun () -> not (contains (Headless.screen t) text));
+  if contains (Headless.screen t) text then
+    Alcotest.failf "%S still on:\n%s" text (Headless.screen t)
+
+(* What was done since this was last asked. *)
+let did t c expected =
+  !wait_for t (fun () -> List.length c.done_ >= List.length expected);
+  Alcotest.(check (list string)) "done" expected (List.rev c.done_);
+  c.done_ <- []
+
+let exists path = Alcotest.(check bool) path true (Sys.file_exists path)
+let gone path = Alcotest.(check bool) path false (Sys.file_exists path)
+
+let test ?(before = ignore) ?(library = fun _ -> []) name f =
+  Alcotest.test_case name `Quick (fun () ->
+      Eio_main.run @@ fun env ->
+      in_folder @@ fun folder ->
+      let real = Eio.Stdenv.mono_clock env in
+      (wait_for :=
+         fun t ready ->
+           let rec go tries =
+             Headless.settle t;
+             if (not (ready ())) && tries > 0 then begin
+               Eio.Time.Mono.sleep_span real Mtime.Span.(2 * ms);
+               go (tries - 1)
+             end
+           in
+           go 1000);
+      let c = computer folder (Clock.make ()) in
+      before c;
+      Headless.run
+        (Browser.make (this c) ~program:(at c "Games")
+           ~library:{ games = library c; moved = false })
+        (fun t -> f t c))
+
+let console id =
+  match G.Console.of_id id with
+  | Some console -> console
+  | None -> Alcotest.failf "no console %s" id
+
+(* A console's game the library has. *)
+let game ?(title = "") id name c : G.Game.t =
+  let path = games c name in
+  write path name;
+  {
+    path;
+    kind = Console { console = console id; crc = "" };
+    name = Filename.remove_extension name;
+    title;
+    developer = "";
+    publisher = "";
+    genre = "";
+    date = "";
+    description = "";
+  }
+
+let contra c =
+  {
+    (game "nes" "Contra (USA).nes" c ~title:"Contra") with
+    developer = "Konami";
+    publisher = "Ultra Games";
+    genre = "Shooter, Platformer";
+    date = "1988-02-09";
+    description = "Two commandos.";
+  }
+
+let two c = [ contra c; game "md" "Sonic.md" c ]
+
+let open_page t title =
+  shows t title;
+  Headless.double_press t title;
+  shows t "paragraph"
+
+(* An alert's button that the window beneath has too, which is found first and
+   which a person could not reach: the window is turned to all the games,
+   where it has none. *)
+let answer_alert t button =
+  Headless.select t "All games (3)";
+  Headless.press t button
+
+(* {1 The library} *)
+
+let lists_games =
+  test "every game is under its console, and all together" ~library:two
+    (fun t _ ->
+      List.iter (shows t)
+        [
+          "> All games (5)";
+          "- Mega Drive (1)";
+          "- Master System\n";
+          "- NES (1)";
+          "- PC games (3)";
+        ];
+      List.iter (shows t) [ "Contra"; "Sonic"; "Solitaire"; "Not installed" ];
+      Headless.select t "NES (1)";
+      hides t "Sonic";
+      shows t "Contra";
+      Headless.select t "PC games (3)";
+      hides t "Contra";
+      shows t "Solitaire")
+
+let nothing_yet =
+  test "an empty library says how games come"
+    ~before:(fun c ->
+      c.sente <- Some [ "fceumm_libretro" ];
+      c.installed <- [])
+    (fun t c ->
+      shows t "No games";
+      shows t "choose Add game files… in the Library menu.";
+      Headless.select t "NES";
+      shows t "No NES games";
+      shows t "FCEUmm, which plays them, is installed with the first.";
+      Headless.select t "Game Gear";
+      shows t "No Game Gear games";
+      hides t "is installed with the first";
+      Headless.select t "PC games";
+      shows t "which this computer cannot reach.";
+      Alcotest.(check (list string)) "nothing done" [] c.done_)
+
+let nothing_disabled =
+  test "PC games say that the repository is disabled"
+    ~before:(fun c ->
+      c.sente <- None;
+      write (at c "cache/Catalogue/index") "")
+    (fun t _ ->
+      Headless.select t "PC games";
+      shows t "which is disabled: enable it in Repositories…")
+
+let searches =
+  test "a search finds titles, in any case" ~library:two (fun t _ ->
+      Headless.edit t ~label:"Search:" " CONT ";
+      shows t "Contra";
+      hides t "Sonic";
+      hides t "Solitaire";
+      Headless.edit t ~label:"Search:" "zelda";
+      shows t "No game's title has “zelda” in it.";
+      Headless.select t "NES (1)";
+      shows t "No NES game's title has “zelda” in it.";
+      Headless.edit t ~label:"Search:" "";
+      shows t "Contra";
+      Headless.double_press t "Contra";
+      shows t "Two commandos.";
+      Headless.edit t ~label:"Search:" "con";
+      hides t "Two commandos.")
+
+let goes_back =
+  test "Back and Forward go through what was shown" ~library:two (fun t _ ->
+      shows t {|button "Back" disabled|};
+      Headless.select t "NES (1)";
+      open_page t "Contra";
+      Headless.press t "Back";
+      hides t "Two commandos.";
+      shows t "> NES (1)";
+      Headless.shortcut t "Escape";
+      shows t "> All games (5)";
+      Headless.press t "Forward";
+      Headless.press t "Forward";
+      shows t "Two commandos.";
+      shows t {|button "Forward" disabled|})
+
+(* {1 A game's page} *)
+
+let tells_of_game =
+  test "a game's page tells of it"
+    ~before:(fun c -> c.pictures <- true)
+    ~library:two
+    (fun t c ->
+      open_page t "Contra";
+      List.iter (shows t)
+        [
+          "Two commandos.";
+          "NES";
+          "Konami";
+          "Ultra Games";
+          "\"1988\"";
+          "Shooter, Platformer";
+          {|button "Play"|};
+          {|button "Move to Trash"|};
+        ];
+      shows t "cache/Titles/nes/Contra (USA).png";
+      Alcotest.(check bool)
+        "its file has its cover" true
+        (List.mem "Contra (USA).nes" c.covers);
+      Headless.press t "Back";
+      open_page t "Sonic";
+      shows t "Games knows nothing more of this game.";
+      Headless.press t "Back";
+      open_page t "Solitaire";
+      shows t "Cards, Patience";
+      shows t {|button "Install"|})
+
+let plays_console =
+  test "a console's game is played in the player" ~library:two (fun t c ->
+      open_page t "Contra";
+      Headless.press t "Play";
+      let rom = games c "Contra (USA).nes" in
+      did t c [ "start Contra nes " ^ rom ];
+      Headless.select t "Full screen";
+      Headless.press t "Play";
+      did t c [ "start Contra nes " ^ rom ^ " --full-screen" ];
+      let signature = G.Player.signature rom in
+      c.running <- [ signature ];
+      Headless.press t "Play";
+      did t c [ "front " ^ signature ];
+      c.running <- [];
+      c.fails <- Some "out of memory";
+      Headless.press t "Play";
+      shows t "Games could not start Contra";
+      shows t "out of memory")
+
+let needs_emulator =
+  test "a game whose emulator is missing installs it"
+    ~before:(fun c -> c.installed <- [])
+    ~library:two
+    (fun t c ->
+      open_page t "Contra";
+      shows t "Needs FCEUmm";
+      hides t {|button "Play"|};
+      Headless.press t "Install";
+      did t c [ "install fceumm_libretro" ];
+      shows t {|button "Play"|};
+      hides t "Needs FCEUmm")
+
+let cannot_install =
+  test "a page says why what it needs cannot be installed"
+    ~before:(fun c ->
+      c.installed <- [];
+      c.sente <- Some [ "solitaire" ])
+    ~library:two
+    (fun t c ->
+      open_page t "Contra";
+      shows t "Not in Sente's repository";
+      shows t {|button "Install" disabled|};
+      c.sente <- None;
+      c.changes <- 1;
+      Clock.set_time c.clock (Mtime.of_uint64_ns 3_000_000_000L);
+      shows t "Sente's repository is disabled";
+      shows t {|button "Install" disabled|})
+
+let trashes_game =
+  test "a console's game goes to the Trash" ~library:two (fun t c ->
+      open_page t "Contra";
+      Headless.press t "Show in Tracker";
+      did t c [ "reveal Contra (USA).nes" ];
+      Headless.press t "Move to Trash";
+      did t c [ "trash Contra (USA).nes" ];
+      hides t "Two commandos.";
+      hides t "NES (1)";
+      shows t "All games (4)")
+
+let game_not_trashed =
+  test "a game that could not be trashed stays" ~library:two (fun t c ->
+      c.trash_fails <- Some "It is read-only";
+      open_page t "Contra";
+      Headless.press t "Move to Trash";
+      shows t "Games could not move Contra to the Trash";
+      shows t "It is read-only";
+      Headless.press t "OK";
+      shows t "NES (1)";
+      (* Its file gone already, as Tracker may have trashed it. *)
+      Sys.remove (games c "Contra (USA).nes");
+      Headless.press t "Move to Trash";
+      hides t "NES (1)")
+
+(* {1 Games added} *)
+
+let adds_games =
+  test "a game added is kept, and brings its emulator"
+    ~before:(fun c ->
+      c.installed <- [];
+      write (at c "data/games.tsv")
+        "NES\tCBF43926\tContra (USA)\tContra\tKonami\t\t\t1988\tTwo commandos.";
+      Sys.mkdir (at c "from") 0o755;
+      write (at c "from/mine.nes") "123456789";
+      write (at c "from/notes.txt") "no game")
+    (fun t c ->
+      Headless.press t "Add game files…";
+      shows t {|panel "Add game files"|};
+      Headless.choose_files t [];
+      hides t "panel";
+      shows t "All games (3)";
+      Headless.press t "Add game files…";
+      Headless.choose_files t [ at c "from" ];
+      did t c [ "install fceumm_libretro" ];
+      shows t "NES (1)";
+      shows t "All games (4)";
+      exists (games c "NES/mine.nes");
+      open_page t "Contra";
+      shows t "Two commandos.";
+      Headless.press t "Add game files…";
+      Headless.choose_files t [ at c "from/mine.nes"; at c "from/notes.txt" ];
+      hides t "panel";
+      shows t "All games (4)";
+      did t c [])
+
+let closed_as_it_adds =
+  test "Games may be closed as a game is copied"
+    ~before:(fun c ->
+      Sys.mkdir (at c "from") 0o755;
+      write (at c "from/mine.nes") (String.make (64 * 1024 * 1024) ' '))
+    (fun t c ->
+      Headless.press t "Add game files…";
+      Headless.choose_files t [ at c "from" ])
+
+let not_added =
+  test "a file that is not added is told of"
+    ~before:(fun c ->
+      List.iter (fun name -> Sys.mkdir (at c name) 0o755) [ "from"; "none" ];
+      write (at c "from/mine.nes") "123456789";
+      write (at c "from/notes.txt") "no game";
+      (* Where the console's folder would be. *)
+      write (games c "NES") "")
+    (fun t c ->
+      let add names =
+        Headless.press t "Add game files…";
+        Headless.choose_files t (List.map (at c) names)
+      in
+      add [ "from/notes.txt" ];
+      shows t "notes.txt is not a game Games plays.";
+      Headless.press t "OK";
+      add [ "none" ];
+      shows t "none has no game Games plays.";
+      Headless.press t "OK";
+      add [ "from" ];
+      shows t "Games could not copy mine.nes into its folder: ";
+      Headless.press t "OK";
+      shows t "All games (3)")
+
+(* {1 PC games} *)
+
+(* A change that waits, so that the screen says how far it is. *)
+let held c =
+  let steps = Eio.Stream.create 4 in
+  c.during <-
+    (fun on_progress ->
+      let rec follow () =
+        match Eio.Stream.take steps with
+        | Some progress ->
+            on_progress progress;
+            follow ()
+        | None -> ()
+      in
+      follow ());
+  Eio.Stream.add steps
+
+let installs =
+  test "a PC game is installed from its page, then played" (fun t c ->
+      let next = held c in
+      open_page t "Solitaire";
+      shows t "Not installed";
+      Headless.press t "Install";
+      shows t "Checking the repositories";
+      shows t {|button "Install" disabled|};
+      next (Some (Downloading { package = "solitaire.hpkg"; fraction = 0.25 }));
+      shows t "Downloading Solitaire";
+      shows t {|progress "0.25"|};
+      next (Some Applying);
+      shows t "Installing Solitaire";
+      next None;
+      did t c [ "install solitaire" ];
+      shows t {|button "Play"|};
+      hides t "Installing Solitaire";
+      exists (at c "installed/Solitaire");
+      Alcotest.(check bool)
+        "Tracker shows its cover" true
+        (List.mem "Solitaire" c.covers);
+      Headless.press t "Play";
+      did t c [ "start solitaire" ];
+      Headless.select t "Full screen";
+      Headless.press t "Play";
+      did t c [ "start solitaire --full" ])
+
+let install_fails =
+  test "an install that fails says why" (fun t c ->
+      c.fails <- Some "No space left";
+      open_page t "Solitaire";
+      Headless.press t "Install";
+      shows t "Games could not install Solitaire.\n\nNo space left";
+      Headless.press t "OK";
+      hides t "alert";
+      shows t {|button "Install"|};
+      hides t {|button "Install" disabled|};
+      gone (at c "installed/Solitaire"))
+
+let has names c = c.installed <- names @ c.installed
+
+let uninstalls =
+  test "a PC game is uninstalled once that is confirmed"
+    ~before:(has [ "solitaire" ]) (fun t c ->
+      open_page t "Solitaire";
+      c.running <- [ "application/x-vnd.solitaire" ];
+      Headless.press t "Uninstall";
+      shows t "Solitaire is running: quit it before uninstalling it.";
+      Headless.press t "OK";
+      c.running <- [];
+      c.done_ <- [];
+      Headless.press t "Uninstall";
+      shows t "Uninstall Solitaire?";
+      Headless.press t "Cancel";
+      hides t "alert";
+      did t c [];
+      c.takes_too <- [ "cards" ];
+      Headless.press t "Uninstall";
+      answer_alert t "Uninstall";
+      shows t "Uninstalling Solitaire uninstalls what needs it too: cards.";
+      Headless.press t "Cancel";
+      hides t "alert";
+      did t c [];
+      exists (at c "installed/Solitaire");
+      open_page t "Solitaire";
+      Headless.press t "Uninstall";
+      answer_alert t "Uninstall";
+      Headless.press t "Uninstall all";
+      did t c [ "uninstall solitaire" ];
+      open_page t "Solitaire";
+      shows t "Not installed";
+      gone (at c "installed/Solitaire"))
+
+let with_files package folder files c =
+  has [ package ] c;
+  Sys.mkdir (games c folder) 0o755;
+  List.iter
+    (fun name -> write (games c (Filename.concat folder name)) "a file")
+    files
+
+let uninstalls_files =
+  test "an uninstall keeps the person's files or trashes them"
+    ~before:(with_files "julius" "Caesar III" [ "C3.eng"; "save" ])
+    (fun t c ->
+      open_page t "Caesar III";
+      Headless.press t "Uninstall";
+      shows t "The original game's files, and your saves among them,";
+      Headless.press t "Uninstall and keep files";
+      did t c [ "uninstall julius" ];
+      exists (games c "Caesar III/save");
+      shows t {|button "Install"|};
+      Headless.press t "Install";
+      did t c [ "install julius" ];
+      shows t {|button "Uninstall"|};
+      c.fails <- Some "It is in use";
+      Headless.press t "Uninstall";
+      Headless.press t "Uninstall and trash files";
+      shows t "Games could not uninstall Caesar III.\n\nIt is in use";
+      Headless.press t "OK";
+      did t c [];
+      exists (games c "Caesar III/save");
+      c.fails <- None;
+      Headless.press t "Uninstall";
+      Headless.press t "Uninstall and trash files";
+      did t c [ "uninstall julius"; "trash Caesar III" ];
+      gone (games c "Caesar III"))
+
+let trash_fails =
+  test "an uninstall says that the files could not be trashed"
+    ~before:(with_files "julius" "Caesar III" [ "C3.eng" ]) (fun t c ->
+      c.trash_fails <- Some "It is read-only";
+      open_page t "Caesar III";
+      Headless.press t "Uninstall";
+      Headless.press t "Uninstall and trash files";
+      did t c [ "uninstall julius" ];
+      shows t "Games could not move the files of Caesar III to the Trash";
+      shows t "It is read-only")
+
+let shared_files =
+  test "files another game plays with are kept without asking"
+    ~before:(fun c ->
+      with_files "julius" "Caesar III" [ "C3.eng" ] c;
+      add_to_catalogue c
+        ( "augustus",
+          [ "title\tAugustus"; "data\tCaesar III"; "data-check\tC3.eng" ] );
+      (* Installed from a package file, as the repository has none. *)
+      write (at c "programs/augustus") "";
+      has [ "augustus" ] c)
+    (fun t c ->
+      open_page t "Augustus";
+      Headless.press t "Uninstall";
+      shows t "Uninstall Augustus?";
+      hides t "trash files";
+      Headless.select t "All games (4)";
+      Headless.press t "Uninstall";
+      did t c [ "uninstall augustus" ];
+      exists (games c "Caesar III/C3.eng"))
+
+(* {1 A game that needs files} *)
+
+let caesar = has [ "julius" ]
+
+let asks_for_files =
+  test "a game's own files are asked for, copied and played with"
+    ~before:(fun c ->
+      caesar c;
+      List.iter
+        (fun name -> Sys.mkdir (at c name) 0o755)
+        [ "wrong"; "mine"; "mine/sound" ];
+      write (at c "wrong/heroes3.exe") "";
+      write (at c "wrong/setup.zip") "";
+      write (at c "mine/c3.ENG") "words";
+      write (at c "mine/sound/a.wav") "a")
+    (fun t c ->
+      let choose name =
+        Headless.press t "Play";
+        shows t "Caesar III needs the files of the original game";
+        Headless.press t "Choose…";
+        shows t {|panel "The files of Caesar III"|};
+        Headless.choose_files t [ at c name ]
+      in
+      open_page t "Caesar III";
+      Headless.press t "Play";
+      Headless.press t "Cancel";
+      hides t "alert";
+      choose "wrong";
+      shows t "wrong has no C3.eng: choose the folder Caesar III is installed";
+      Headless.press t "OK";
+      choose "wrong/setup.zip";
+      shows t "setup.zip is not an installer, whose name ends in .exe";
+      Headless.press t "OK";
+      did t c [];
+      choose "mine";
+      let played = "start julius --windowed " ^ games c "Caesar III" in
+      did t c [ played ];
+      exists (games c "Caesar III/sound/a.wav");
+      Headless.press t "Play";
+      did t c [ played ];
+      Headless.press t "Show in Tracker";
+      did t c [ "reveal Caesar III" ])
+
+let files_cut_short =
+  test "a game's files that could not all be copied are asked for again"
+    ~before:(fun c ->
+      caesar c;
+      Sys.mkdir (at c "mine") 0o755;
+      write (at c "mine/C3.eng") "words";
+      (* To nothing, so it cannot be read. *)
+      Unix.symlink (at c "nowhere") (at c "mine/sound"))
+    (fun t c ->
+      open_page t "Caesar III";
+      Headless.press t "Play";
+      Headless.press t "Choose…";
+      Headless.choose_files t [ at c "mine" ];
+      shows t "Games could not copy the files of Caesar III";
+      Headless.press t "OK";
+      gone (games c "Caesar III");
+      gone (games c "Caesar III.unpacking");
+      Headless.press t "Play";
+      shows t "Caesar III needs the files of the original game")
+
+(* A stand-in for innoextract: a script of the test's, whose "installer" is a
+   script it runs in the folder to unpack in. *)
+let innoextract c =
+  let command = at c "innoextract" in
+  write command
+    {|#!/bin/sh
+for last; do :; done
+case "$*" in *--list-languages*) exit 0 ;; esac
+while [ $# -gt 0 ]; do
+  case $1 in --output-dir) into=$2 ;; esac
+  shift
+done
+cd "$into" && . "$last"
+|};
+  Unix.chmod command 0o755;
+  c.unpacker <- Some command
+
+(* The time that passes, a little at each look, until [ready]. *)
+let passes t c ready =
+  !wait_for t (fun () ->
+      ignore (Clock.try_advance c.clock : bool);
+      ready ())
+
+let unpacks =
+  test "a game's files are taken from its installer"
+    ~before:(fun c ->
+      caesar c;
+      innoextract c;
+      write (at c "setup.exe") ": > C3.eng";
+      write (at c "other.exe") ": > heroes3.exe")
+    (fun t c ->
+      let choose name =
+        Headless.press t "Play";
+        Headless.press t "Choose…";
+        Headless.choose_files t [ at c name ]
+      in
+      open_page t "Caesar III";
+      choose "other.exe";
+      did t c [ "install innoextract" ];
+      passes t c (fun () -> contains (Headless.screen t) "alert");
+      shows t
+        "Games could not take the files of Caesar III from other.exe: it is \
+         the installer of another game.";
+      Headless.press t "OK";
+      choose "setup.exe";
+      shows t "Unpacking the files of Caesar III";
+      shows t {|button "Stop"|};
+      passes t c (fun () -> not (List.is_empty c.done_));
+      did t c [ "notify Caesar III is ready to play." ];
+      exists (games c "Caesar III/C3.eng");
+      hides t "Unpacking";
+      shows t {|button "Play"|})
+
+let unpacker_missing =
+  test "an installer says what it needs while the repository is disabled"
+    ~before:(fun c ->
+      caesar c;
+      c.sente <- None;
+      write (at c "setup.exe") "")
+    (fun t c ->
+      open_page t "Caesar III";
+      Headless.press t "Play";
+      Headless.press t "Choose…";
+      Headless.choose_files t [ at c "setup.exe" ];
+      shows t
+        "Innoextract, which unpacks installers, is installed from Sente's \
+         repository, which is disabled.";
+      did t c [])
+
+let pieces ~offset =
+  match offset with 10 -> "first" | 20 -> "other" | _ -> "wrong"
+
+let downloads =
+  test "the files a game's makers give are fetched, and can be stopped"
+    ~before:(has [ "xonotic"; "julius" ])
+    (fun t c ->
+      open_page t "Xonotic";
+      c.piece <-
+        (fun ~url:_ ~offset ~length:_ write ->
+          if offset = 10 then Ok (write (pieces ~offset))
+          else Eio.Fiber.await_cancel ());
+      Headless.press t "Play";
+      shows t "which its makers give to anyone";
+      Headless.press t "Download";
+      shows t "Downloading the files of Xonotic";
+      !wait_for t (fun () -> Sys.file_exists (games c "Xonotic/data/one"));
+      (* One game's files at a time. *)
+      Headless.press t "Back";
+      open_page t "Caesar III";
+      Headless.press t "Play";
+      shows t
+        "Games is getting the files of Xonotic. Those of Caesar III can follow";
+      Headless.press t "OK";
+      Headless.press t "Back";
+      open_page t "Xonotic";
+      Headless.press t "Stop";
+      hides t "Downloading the files of Xonotic";
+      exists (games c "Xonotic/data/one");
+      did t c [];
+      c.piece <- (fun ~url:_ ~offset:_ ~length:_ _ -> Error (`Refused "gone"));
+      Headless.press t "Play";
+      Headless.press t "Download";
+      shows t "Games could not download the files of Xonotic: gone.";
+      Headless.press t "OK";
+      c.piece <-
+        (fun ~url:_ ~offset ~length:_ write -> Ok (write (pieces ~offset)));
+      Headless.press t "Play";
+      Headless.press t "Download";
+      did t c [ "notify Xonotic is ready to play." ];
+      Headless.press t "Play";
+      did t c [ "start xonotic " ^ games c "Xonotic" ])
+
+(* {1 What others do} *)
+
+let looks_again =
+  test "what is installed elsewhere is found" (fun t c ->
+      open_page t "Solitaire";
+      has [ "solitaire" ] c;
+      c.changes <- 1;
+      Headless.settle t;
+      shows t "Not installed";
+      Clock.set_time c.clock (Mtime.of_uint64_ns 3_000_000_000L);
+      shows t {|button "Play"|})
+
+(* What is kept in message files and in files' attributes, which Haiku alone
+   has. *)
+let keeps =
+  test "the library, the settings and the play time are kept" ~library:two
+    (fun t c ->
+      if not (Sys.file_exists "/boot/system") then Alcotest.skip ();
+      let module A = Guitype_haiku.Attribute in
+      List.iter
+        (fun (name, value) ->
+          match A.write ~name (games c "Contra (USA).nes") value with
+          | Ok () -> ()
+          | Error e ->
+              Alcotest.failf "%s: %s" name (Guitype_haiku.error_to_string e))
+        [ ("Game:Played", A.Time Ptime.epoch); ("Game:Minutes", Int32 5l) ];
+      open_page t "Contra";
+      shows t "Last played ";
+      shows t ", 5 minutes played";
+      Headless.select t "Full screen";
+      exists (at c "settings/Game settings");
+      write (at c "mine.nes") "123456789";
+      Headless.press t "Add game files…";
+      Headless.choose_files t [ at c "mine.nes" ];
+      shows t "NES (2)";
+      let { Browser.games = kept; moved } = Browser.load (this c).folders in
+      Alcotest.(check (list string))
+        "the games kept"
+        [ "Contra (USA)"; "Sonic"; "mine" ]
+        (List.map (fun (g : G.Game.t) -> g.name) kept);
+      Alcotest.(check bool) "each in its console's folder" true moved;
+      exists (games c "NES/Contra (USA).nes"))
+
+(* {1 Settings} *)
+
+let sets_emulators =
+  test "the settings install and uninstall emulators"
+    ~before:(fun c -> c.installed <- [])
+    (fun t c ->
+      let next = held c in
+      Headless.select t "NES";
+      Headless.press t "Settings…";
+      shows t {|window "Games settings"|};
+      shows t "> FCEUmm";
+      shows t "Plays NES";
+      shows t {|paragraph "Not installed"|};
+      Headless.press t "Install";
+      next (Some (Downloading { package = "fceumm.hpkg"; fraction = 0.5 }));
+      shows t "Downloading FCEUmm";
+      (* Said in the window it was asked for in alone. *)
+      ignore
+        (List.fold_left
+           (fun window line ->
+             if String.starts_with ~prefix:"window" line then line
+             else begin
+               if contains line "Downloading FCEUmm" then
+                 Alcotest.(check string)
+                   "said in" {|window "Games settings"|} window;
+               window
+             end)
+           ""
+           (String.split_on_char '\n' (Headless.screen t))
+          : string);
+      next (Some Applying);
+      next None;
+      did t c [ "install fceumm_libretro" ];
+      shows t {|"1.0-1"|};
+      Headless.press t "Uninstall";
+      shows t "Uninstall FCEUmm?";
+      shows t "Your NES games stay in the library, with their saves";
+      (* Where the window beneath has no such button. *)
+      Headless.select t "Genesis Plus GX";
+      shows t "Plays Mega Drive, Master System and Game Gear";
+      Headless.press t "Uninstall";
+      next None;
+      did t c [ "uninstall fceumm_libretro" ];
+      Headless.shortcut t "Escape";
+      hides t "Games settings")
+
+let sets_consoles =
+  test "a console hidden leaves the sidebar, and its games stay" ~library:two
+    (fun t c ->
+      (* Where no cover says NES, as the checkbox does. *)
+      Headless.select t "PC games (3)";
+      Headless.press t "Settings…";
+      Headless.select t "FCEUmm";
+      shows t {|checkbox "NES" on|};
+      Headless.press t "NES";
+      shows t {|checkbox "NES" off|};
+      hides t "NES (1)";
+      shows t "All games (5)";
+      Headless.press t "NES";
+      shows t "NES (1)";
+      Headless.press t "NES controller";
+      did t c [ "start Player --controls nes" ];
+      c.running <- [ "application/x-vnd.sente-games-player" ];
+      Headless.press t "NES controller";
+      did t c
+        [ "front application/x-vnd.sente-games-player"; "send ctls system=nes" ])
+
+let menu_of_console =
+  test "a console's menu hides it and uninstalls its emulator" ~library:two
+    (fun t c ->
+      shows t "All games (5)";
+      Headless.menu_on t "NES (1)";
+      Headless.press t "Uninstall FCEUmm";
+      shows t "Uninstall FCEUmm?";
+      Headless.press t "Uninstall";
+      did t c [ "uninstall fceumm_libretro" ];
+      Headless.select t "NES (1)";
+      Headless.menu_on t "NES (1)";
+      shows t "Install FCEUmm";
+      Headless.press t "Hide";
+      hides t "NES (1)";
+      shows t "> All games (5)";
+      shows t "Contra")
+
+(* {1 Repositories} *)
+
+let adds_repository =
+  test "a repository is added by its address" (fun t c ->
+      Headless.press t "Repositories…";
+      shows t {|window "Repositories"|};
+      shows t sente_url;
+      shows t "7 packages";
+      let add address =
+        Headless.edit t ~label:"New repository:" address;
+        Headless.press t "Add"
+      in
+      Headless.edit t ~label:"New repository:" sente_url;
+      shows t {|button "Add" disabled|};
+      add "example.org";
+      shows t "“example.org” is not a repository's address";
+      Headless.press t "OK";
+      c.fails <- Some "failed: Invalid Argument";
+      add "https://example.org";
+      shows t "There is no repository at https://example.org.";
+      Headless.press t "OK";
+      did t c [];
+      c.fails <- None;
+      Headless.press t "Add";
+      did t c [ "add https://example.org" ];
+      shows t "1 package\"";
+      shows t {|field (New repository:) ""|})
+
+let set_up =
+  test "Sente's repository is added the first time"
+    ~before:(fun c ->
+      c.sente <- None;
+      write (at c "data/repository") (sente_url ^ "\n"))
+    (fun t c ->
+      did t c [ "add " ^ sente_url ];
+      open_page t "Solitaire";
+      hides t {|button "Install" disabled|})
+
+let not_set_up =
+  test "Sente's repository stays disabled once the person disabled it"
+    ~before:(fun c ->
+      c.sente <- None;
+      c.known <- [ ("Sente", sente_url) ];
+      write (at c "data/repository") sente_url)
+    (fun t c ->
+      open_page t "Solitaire";
+      shows t "Sente's repository is disabled";
+      did t c [])
+
+(* The contents of a repository's card, out of it. *)
+let card =
+  Alcotest.test_case "a repository is disabled, enabled and deleted" `Quick
+    (fun () ->
+      Eio_main.run @@ fun _env ->
+      in_folder @@ fun folder ->
+      (wait_for := fun t _ready -> Headless.settle t);
+      let c = computer folder (Clock.make ()) in
+      c.sente <- None;
+      c.others <- [ ("Other", "https://example.org") ];
+      let shown, set_shown = R.create_signal (repositories c) in
+      let status, set_status = R.create_signal Repositories.Idle in
+      let work ~doing f =
+        R.set set_status (Repositories.Working doing);
+        App.fork (fun () ->
+            let ended = f () in
+            R.set set_shown (repositories c);
+            R.set set_status Idle;
+            Result.iter_error (Dialog.tell ~kind:Stop) ended)
+      in
+      (* Turned away from the card, whose buttons are found before an alert's
+         of the same name. *)
+      let page, set_page = R.create_signal 0 in
+      let app () =
+        let { Repositories.all; card; new_repository = _ } =
+          Repositories.parts ~packages:(this c).packages ~repositories:shown
+            ~status ~work
+        in
+        <Window title="Test" on_close=ignore>
+          <Pages shown=(R.get page)>
+            <For
+              key=(fun (r : Repositories.repository) -> r.url) each=(R.get all)>
+              card
+            </For>
+            <Label>"Turned away"</Label>
+          </Pages>
+        </Window>
+      in
+      Headless.run app @@ fun t ->
+      shows t {|"1 package"|};
+      shows t {|checkbox "Enabled" on|};
+      Headless.press t "Enabled";
+      did t c [ "remove Other" ];
+      shows t {|"Disabled"|};
+      shows t {|checkbox "Enabled" off|};
+      c.fails <- Some "no network";
+      Headless.press t "Enabled";
+      shows t "no network";
+      shows t {|checkbox "Enabled" off|};
+      Headless.press t "OK";
+      c.fails <- None;
+      Headless.press t "Enabled";
+      did t c [ "add https://example.org" ];
+      shows t {|checkbox "Enabled" on|};
+      Headless.press t "Delete";
+      shows t "Delete the repository Other?";
+      Headless.press t "Cancel";
+      did t c [];
+      Headless.press t "Delete";
+      shows t "What was installed from it stays";
+      R.set set_page 1;
+      Headless.settle t;
+      Headless.press t "Delete";
+      did t c [ "remove Other" ];
+      Alcotest.(check (list (pair string string))) "forgotten" [] c.known)
+
+let () =
+  Alcotest.run "screens"
+    [
+      ( "the library",
+        [ lists_games; nothing_yet; nothing_disabled; searches; goes_back ] );
+      ( "a game's page",
+        [
+          tells_of_game;
+          plays_console;
+          needs_emulator;
+          cannot_install;
+          trashes_game;
+          game_not_trashed;
+          adds_games;
+          closed_as_it_adds;
+          not_added;
+        ] );
+      ( "PC games",
+        [
+          installs;
+          install_fails;
+          uninstalls;
+          uninstalls_files;
+          trash_fails;
+          shared_files;
+          asks_for_files;
+          files_cut_short;
+          unpacks;
+          unpacker_missing;
+          downloads;
+          looks_again;
+        ] );
+      ("what is kept", [ keeps ]);
+      ("settings", [ sets_emulators; sets_consoles; menu_of_console ]);
+      ("repositories", [ adds_repository; set_up; not_set_up; card ]);
+    ]
