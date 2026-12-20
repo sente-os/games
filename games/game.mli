@@ -9,6 +9,9 @@ type native = {
       (** The folder of the original game's files it needs, under Games' folder,
           given to its program as its argument. *)
   data_check : string option;  (** A file that folder has, to know it by. *)
+  data_help : string option;
+      (** How to come by them, in a sentence or two, where its shop gives no
+          installer, as Steam gives none. *)
   downloads : Downloads.file list;
       (** Its files, where its makers give them to anyone: fetched into [data]'s
           folder, rather than asked for. *)

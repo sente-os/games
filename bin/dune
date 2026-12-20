@@ -2,15 +2,11 @@
  (name main)
  (libraries
   games
+  games_screens
   guitype
-  views
   guitype.haiku
   guitype-web
   eio
-  eio.unix
   eio_main
   logs
-  mtime
-  unix)
- (preprocess
-  (pps ppx_guitype)))
+  unix))

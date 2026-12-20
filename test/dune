@@ -7,11 +7,31 @@
   ../package/ports/fceumm_libretro/build.sh
   ../package/ports/genesis_plus_gx_libretro/build.sh
   ../package/ports/mupen64plus_next_libretro/build.sh)
- (libraries games guitype guitype.haiku eio_main alcotest ptime))
+ (libraries games guitype guitype.haiku eio_main alcotest unix ptime))
 
 (test
  (name test_views)
  (modules test_views)
  (libraries views guitype eio eio_main alcotest)
+ (preprocess
+  (pps ppx_guitype)))
+
+; The window, on a screen that is text.
+
+(test
+ (name test_screens)
+ (modules test_screens)
+ (libraries
+  games
+  games_screens
+  guitype
+  guitype.haiku
+  eio
+  eio.mock
+  eio_main
+  ptime
+  mtime
+  unix
+  alcotest)
  (preprocess
   (pps ppx_guitype)))

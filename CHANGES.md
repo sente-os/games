@@ -1,5 +1,37 @@
 # Changes
 
+## 0.6.0 (2026-12-19)
+
+A PC game's installer, as GOG gives it, is all Games needs.
+
+### New
+
+- A PC game takes its files from the installer you downloaded, such as GOG's,
+  as well as from the folder it is installed in: Games unpacks it and runs
+  nothing of it. An installer in two parts is chosen by its .exe.
+- Diablo II, with its expansion, Lord of Destruction, from the files of your
+  own copy, at version 1.14d.
+- Half-Life and Counter-Strike say how to bring their files from Steam, which
+  has no installer to download.
+
+### Changed
+
+- A game's page shows far more of its picture: its head is taller, and grows
+  with the window.
+- A screenshot opens large in a window without a border, with arrows to the
+  others. Escape or a click outside it closes it.
+
+### Fixed
+
+- The settings page grows as wide as the library, and no wider, and its window
+  has no zoom button, as Haiku's guidelines ask of settings.
+- A PC game's files that could not all be copied, as on a full disk, are asked
+  for again: the game was started with those there were.
+- A game whose file could not be moved to the Trash stays in the library, and
+  Games says why.
+- Games says so when a file added is not a game, or could not be copied.
+- Games can be closed while a game is copied into it.
+
 ## 0.5.0 (2026-12-18)
 
 Half-Life, Counter-Strike and Xonotic, and every console from the first run.
@@ -20,6 +52,8 @@ Half-Life, Counter-Strike and Xonotic, and every console from the first run.
 
 ### Fixed
 
+- An emulator's controllers are under its description in the settings, as a
+  game's screenshots are under its own, and no longer at the foot of the page.
 - Every PC game has its cover, its page its pictures, and its program an icon
   in Deskbar as it runs.
 - A game's screenshots are under what it is about, beside its details, as

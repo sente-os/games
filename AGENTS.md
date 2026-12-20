@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Games is in OCaml: a program for Haiku and air/OS on guitype, with a player of
+Games is in OCaml: a program for Haiku on guitype, with a player of
 its games in C++.
 
 ## Commands
@@ -25,9 +25,12 @@ games/        what it knows of games: consoles, emulators, the library, the
               catalogue, Sente's repository
 views/        covers, galleries and banners its pages are made of, and the
               foot that says what is going on under any of them
-bin/          the library's window, its settings window (the
-              emulators, each with its controllers), and its Repositories window, Bento's, changed there
-              first
+screens/      the library's window, its settings window (the emulators, each
+              with its controllers), and its Repositories window, Bento's,
+              changed there first. What they read of the computer and do to it
+              is `computer.mli`'s, which a test gives another of
+bin/          the program: Games' folders, its file type, and the window on
+              this computer
 test/         tests
 package/      its package's build and icons; src/, the player
 ```
@@ -75,6 +78,11 @@ package/      its package's build and icons; src/, the player
   read by `games/downloads.ml`, a piece of their own archive with its place,
   size and BLAKE2b-256. Games fetches them from there, never from Sente's
   repository, which has the engine alone.
+- Those files are taken from the folder the game is installed in or from its
+  installer, as GOG gives one: `games/installer.ml` unpacks it with
+  `innoextract`, a port of ours that Games installs with the first, and runs
+  nothing of it. A game whose shop gives no installer, as Steam gives none,
+  says in its page's `data-help` how to come by its folder.
 - Each ROM carries `Game:` attributes and the type
   `application/x-vnd.sente-game`. BFS indexes no time attribute, so
   `Game:Played` is an int64.

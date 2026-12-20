@@ -606,6 +606,81 @@ let from_cartridge () =
   Alcotest.check Alcotest.bool "once: a Cartridge folder made since stays" true
     (exists "settings/Cartridge")
 
+(* A stand-in for innoextract, which unpacks what its "installer", a script of
+   the test's, says. *)
+let installers () =
+  let dir = folder () in
+  let at name = Filename.concat dir name in
+  let command = at "innoextract" in
+  write command
+    {|#!/bin/sh
+for last; do :; done
+case "$*" in *--list-languages*) echo " - de-DE"; echo "en-US "; exit 0 ;; esac
+while [ $# -gt 0 ]; do
+  case $1 in
+  --output-dir) into=$2; shift ;;
+  --language) language=$2; shift ;;
+  esac
+  shift
+done
+cd "$into" && language=$language . "$last"
+|};
+  Unix.chmod command 0o755;
+  let unpack ?(pause = Domain.cpu_relax) ~into script =
+    write (at "setup.exe") script;
+    G.Installer.unpack ~command ~pause ~check:"C3.eng" ~into:(at into)
+      (at "setup.exe")
+  in
+  let error =
+    Alcotest.testable
+      (fun f e -> Format.pp_print_string f (G.Installer.error_to_string e))
+      (fun a b ->
+        String.equal
+          (G.Installer.error_to_string a)
+          (G.Installer.error_to_string b))
+  in
+  let outcome = Alcotest.(result unit error) in
+  let read name = In_channel.with_open_bin (at name) In_channel.input_all in
+  Alcotest.check outcome "unpacked" (Ok ())
+    (unpack ~into:"Caesar III"
+       "mkdir -p app/sound; echo $language > app/c3.ENG; : > app/sound/a.wav");
+  Alcotest.check Alcotest.string "in English" "en-US\n"
+    (read "Caesar III/c3.ENG");
+  Alcotest.check Alcotest.bool "its folders too" true
+    (Sys.file_exists (at "Caesar III/sound/a.wav"));
+  write (at "Caesar III/save.sav") "mine";
+  Alcotest.check outcome "into a folder that is there" (Ok ())
+    (unpack ~into:"Caesar III" "mkdir sound; echo new > c3.eng; : > sound/b.wav");
+  Alcotest.check Alcotest.string "whose saves stay" "mine"
+    (read "Caesar III/save.sav");
+  Alcotest.check Alcotest.bool "and both sounds" true
+    (Sys.file_exists (at "Caesar III/sound/a.wav")
+    && Sys.file_exists (at "Caesar III/sound/b.wav"));
+  let refused what expected script =
+    Alcotest.check outcome what (Error expected) (unpack ~into:"Other" script);
+    Alcotest.check Alcotest.bool "nothing is left" false
+      (Sys.file_exists (at "Other") || Sys.file_exists (at "Other.unpacking"))
+  in
+  refused "another game's" Another_game ": > heroes3.exe";
+  refused "a part missing" (Missing_part "setup-1.bin")
+    {|echo 'Warning: x'; echo ' error reason: could not open slice 0: "setup-1.bin": bad'; exit 2|};
+  refused "no installer" Not_an_installer
+    "echo 'Not a supported Inno Setup installer!'; exit 2";
+  refused "out of room" (Failed "No space left")
+    "echo 'Warning: y'; echo 'No space left'; echo 'Done with 1 error.'; exit 2";
+  let exception Stopped in
+  (match
+     unpack ~into:"Other" ~pause:(fun () -> raise Stopped) "exec sleep 30"
+   with
+  | exception Stopped -> ()
+  | Ok () | Error _ -> Alcotest.fail "not stopped");
+  Alcotest.check Alcotest.bool "nothing is left once stopped" false
+    (Sys.file_exists (at "Other.unpacking"));
+  Alcotest.check
+    Alcotest.(list bool)
+    "known by their names" [ true; true; false ]
+    (List.map G.Installer.is_installer [ "a.exe"; "A.EXE"; "a-1.bin" ])
+
 let native ?(window = []) ?(full_screen = []) package : G.Game.t =
   {
     (game package) with
@@ -618,6 +693,7 @@ let native ?(window = []) ?(full_screen = []) package : G.Game.t =
           signature = "application/x-vnd." ^ package;
           data = None;
           data_check = None;
+          data_help = None;
           downloads = [];
           pictures = [];
           window;
@@ -729,6 +805,7 @@ let () =
           Alcotest.test_case "downloads" `Quick downloads;
           Alcotest.test_case "downloads go on" `Quick downloads_go_on;
           Alcotest.test_case "downloads fail" `Quick downloads_fail;
+          Alcotest.test_case "installers" `Quick installers;
           Alcotest.test_case "what can be installed" `Quick available;
           Alcotest.test_case "Sente's repository" `Quick repository;
           Alcotest.test_case "consoles named in a sentence" `Quick console_names;
