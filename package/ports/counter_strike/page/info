@@ -3,7 +3,6 @@ program	games/xash3d/xash3d-cstrike
 signature	application/x-vnd.FWGS-Xash3D-cstrike
 data	Half-Life
 data-check	cstrike
-data-help	Steam has no installer to download: install Half-Life and Counter-Strike with Steam on a Windows, Mac or Linux computer, copy its folder, Half-Life, to this one, and choose it.
 window	-windowed
 full-screen	-fullscreen
 title	Counter-Strike

@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=xonotic VERSION=0.8.6 REVISION=4
+NAME=xonotic VERSION=0.8.6 REVISION=3
 SUMMARY="Xonotic, a fast arena shooter"
 DESCRIPTION="The engine of Xonotic, a free arena shooter, against bots or over \
 the network: in a window or full screen, drawn with OpenGL on the GPU, which it \

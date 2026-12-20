@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=d2decomp VERSION=0.18.0 REVISION=2
+NAME=d2decomp VERSION=0.18.0 REVISION=1
 SUMMARY="D2Decomp, an open engine for Diablo II"
 DESCRIPTION="Plays Diablo II with its expansion, Lord of Destruction, from the \
 files of an installed copy: in a window or full screen. A game of Games', which \
