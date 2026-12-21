@@ -1,0 +1,262 @@
+diff --git a/neo/framework/Common.cpp b/neo/framework/Common.cpp
+index dbf6c54..15b1e0b 100644
+--- a/neo/framework/Common.cpp
++++ b/neo/framework/Common.cpp
+@@ -3265,6 +3265,11 @@ void idCommonLocal::InitGame( void ) {
+ 	}
+ 
+ 	idCmdArgs args;
++#ifdef __HAIKU__
++	// The computer's class sets the quality, and the window keeps its size
++	args.AppendArg( "execMachineSpec" );
++	args.AppendArg( "nores" );
++#endif
+ 	if ( sysDetect ) {
+ 		SetMachineSpec();
+ 		Com_ExecMachineSpec_f( args );
+diff --git a/neo/framework/miniz/minizconf.h b/neo/framework/miniz/minizconf.h
+index db69e44..c1d5efe 100644
+--- a/neo/framework/miniz/minizconf.h
++++ b/neo/framework/miniz/minizconf.h
+@@ -35,7 +35,7 @@
+ #define COMMON_UNZIP_MINIZCONF_H
+ 
+ #ifndef z_off_t
+-  #if defined(__unix__) || defined(__unix) || (defined(__APPLE__) && defined(__MACH__))
++  #if defined(__unix__) || defined(__unix) || defined(__HAIKU__) || (defined(__APPLE__) && defined(__MACH__))
+     #include <unistd.h>
+     #define z_off_t off_t
+   #elif defined(off_t) // maybe we're lucky :-p
+diff --git a/neo/idlib/Lib.cpp b/neo/idlib/Lib.cpp
+index 515e819..e8f630f 100644
+--- a/neo/idlib/Lib.cpp
++++ b/neo/idlib/Lib.cpp
+@@ -26,7 +26,7 @@ If you have questions concerning this license or the applicable additional terms
+ ===========================================================================
+ */
+ 
+-#if defined( MACOS_X ) || defined(__unix__)
++#if defined( MACOS_X ) || defined(__unix__) || defined(__HAIKU__)
+ #include <signal.h>
+ #include <sys/types.h>
+ #endif
+@@ -540,7 +540,7 @@ void AssertFailed( const char *file, int line, const char *expression ) {
+ #ifdef _MSC_VER
+ 	__debugbreak();
+ 	_exit(1);
+-#elif defined(__unix__)
++#elif defined(__unix__) || defined(__HAIKU__)
+ 	// __builtin_trap() causes an illegal instruction which is kinda ugly.
+ 	// especially if you'd like to be able to continue after the assertion during debugging
+ 	raise(SIGTRAP); // this will break into the debugger.
+diff --git a/neo/idlib/Str.cpp b/neo/idlib/Str.cpp
+index b57159a..219c918 100644
+--- a/neo/idlib/Str.cpp
++++ b/neo/idlib/Str.cpp
+@@ -34,6 +34,11 @@ If you have questions concerning this license or the applicable additional terms
+ 
+ #include "idlib/Str.h"
+ 
++#ifdef __HAIKU__ // where they are macros, and ::toupper then no name
++#undef toupper
++#undef tolower
++#endif
++
+ // DG: idDynamicBlockAlloc isn't thread-safe and idStr is used both in the main thread
+ //     and the async thread! For some reason this seems to cause lots of problems on
+ //     newer Linux distros if dhewm3 is built with GCC9 or newer (see #391).
+diff --git a/neo/renderer/Image_load.cpp b/neo/renderer/Image_load.cpp
+index f9ae002..4f7c811 100644
+--- a/neo/renderer/Image_load.cpp
++++ b/neo/renderer/Image_load.cpp
+@@ -2001,7 +2001,13 @@ void idImage::CopyDepthbuffer( int x, int y, int imageWidth, int imageHeight, bo
+ 		// This bit runs once only at map start, because it tests whether the image is too small to hold the screen.
+ 		// It resizes the texture to a power of two that can hold the screen,
+ 		// and then subsequent captures to the texture put the depth component into the RGB channels
++#ifdef __HAIKU__
++		// The window's own format, stencil and all: OpenGL ES, which may draw
++		// for a virtual machine, copies depth to no other
++		qglTexImage2D( GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8_EXT, potWidth, potHeight, 0, GL_DEPTH_STENCIL_EXT, GL_UNSIGNED_INT_24_8_EXT, NULL );
++#else
+ 		qglTexImage2D( GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24_ARB, potWidth, potHeight, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_BYTE, NULL );
++#endif
+ 		qglCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, x, y, imageWidth, imageHeight );
+ 
+ 	} else {
+diff --git a/neo/renderer/RenderSystem_init.cpp b/neo/renderer/RenderSystem_init.cpp
+index 7914093..b0307d9 100644
+--- a/neo/renderer/RenderSystem_init.cpp
++++ b/neo/renderer/RenderSystem_init.cpp
+@@ -59,10 +59,19 @@ const char *r_rendererArgs[] = { "best", "arb2", NULL };
+ idCVar r_inhibitFragmentProgram( "r_inhibitFragmentProgram", "0", CVAR_RENDERER | CVAR_BOOL, "ignore the fragment program extension" );
+ idCVar r_useLightPortalFlow( "r_useLightPortalFlow", "1", CVAR_RENDERER | CVAR_BOOL, "use a more precise area reference determination" );
+ idCVar r_multiSamples( "r_multiSamples", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "number of antialiasing samples" );
+-idCVar r_mode( "r_mode", "5", CVAR_ARCHIVE | CVAR_RENDERER | CVAR_INTEGER, "video mode number" );
++#ifdef __HAIKU__
++// A window that fits any screen, and full screen at the screen's own size, as
++// a change of mode leaves a window
++#define DEFAULT_MODE "4"
++#define DEFAULT_FULLSCREEN_DESKTOP "1"
++#else
++#define DEFAULT_MODE "5"
++#define DEFAULT_FULLSCREEN_DESKTOP "0"
++#endif
++idCVar r_mode( "r_mode", DEFAULT_MODE, CVAR_ARCHIVE | CVAR_RENDERER | CVAR_INTEGER, "video mode number" );
+ idCVar r_displayRefresh( "r_displayRefresh", "0", CVAR_RENDERER | CVAR_INTEGER | CVAR_NOCHEAT, "optional display refresh rate option for vid mode", 0.0f, 200.0f );
+ idCVar r_fullscreen( "r_fullscreen", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "0 = windowed, 1 = full screen" );
+-idCVar r_fullscreenDesktop( "r_fullscreenDesktop", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "0: 'real' fullscreen mode 1: keep resolution 'desktop' fullscreen mode" );
++idCVar r_fullscreenDesktop( "r_fullscreenDesktop", DEFAULT_FULLSCREEN_DESKTOP, CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "0: 'real' fullscreen mode 1: keep resolution 'desktop' fullscreen mode" );
+ idCVar r_customWidth( "r_customWidth", "720", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "custom screen width. set r_mode to -1 to activate" );
+ idCVar r_customHeight( "r_customHeight", "486", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "custom screen height. set r_mode to -1 to activate" );
+ idCVar r_singleTriangle( "r_singleTriangle", "0", CVAR_RENDERER | CVAR_BOOL, "only draw a single triangle per primitive" );
+diff --git a/neo/sys/linux/main.cpp b/neo/sys/linux/main.cpp
+index 3468d39..3d3d5f9 100644
+--- a/neo/sys/linux/main.cpp
++++ b/neo/sys/linux/main.cpp
+@@ -80,6 +80,19 @@ static char path_argv[PATH_MAX];
+ static char path_exe[PATH_MAX];
+ static char save_path[PATH_MAX];
+ 
++#ifdef __HAIKU__
++// The folder of the game's files, where Games gives one: saves go there too
++static char game_path[PATH_MAX];
++
++static void SettingsPath(char* path, size_t size)
++{
++	char settings[PATH_MAX];
++	if (find_directory(B_USER_SETTINGS_DIRECTORY, -1, true, settings, sizeof(settings)) != B_OK)
++		D3_snprintfC99(settings, sizeof(settings), "%s/config/settings", getenv("HOME"));
++	D3_snprintfC99(path, size, "%s/dhewm3", settings);
++}
++#endif
++
+ const char* Posix_GetSavePath()
+ {
+ 	return save_path;
+@@ -87,6 +100,13 @@ const char* Posix_GetSavePath()
+ 
+ static void SetSavePath()
+ {
++#ifdef __HAIKU__
++	if (game_path[0] != '\0')
++		D3_snprintfC99(save_path, sizeof(save_path), "%s", game_path);
++	else
++		SettingsPath(save_path, sizeof(save_path));
++	return;
++#endif
+ 	const char* s = getenv("XDG_DATA_HOME");
+ 	if (s)
+ 		D3_snprintfC99(save_path, sizeof(save_path), "%s/dhewm3", s);
+@@ -193,6 +213,12 @@ bool Sys_GetPath(sysPath_t type, idStr &path) {
+ 
+ 	switch(type) {
+ 	case PATH_BASE:
++#ifdef __HAIKU__
++		if (game_path[0] != '\0') {
++			path = game_path;
++			return true;
++		}
++#endif
+ 		if (stat(BUILD_DATADIR, &st) != -1 && S_ISDIR(st.st_mode)) {
+ 			path = BUILD_DATADIR;
+ 			return true;
+@@ -230,6 +256,11 @@ bool Sys_GetPath(sysPath_t type, idStr &path) {
+ 		return false;
+ 
+ 	case PATH_CONFIG:
++#ifdef __HAIKU__
++		SettingsPath(buf, sizeof(buf));
++		path = buf;
++		return true;
++#endif
+ 		s = getenv("XDG_CONFIG_HOME");
+ 		if (s)
+ 			idStr::snPrintf(buf, sizeof(buf), "%s/dhewm3", s);
+@@ -408,8 +439,30 @@ main
+ ===============
+ */
+ int main(int argc, char **argv) {
++#ifdef __HAIKU__
++	// As Games starts it: how to show it, and the folder of its files
++	char **args = (char **)malloc((3 * argc + 1) * sizeof(char *));
++	int count = 0;
++	for (int i = 0; i < argc; i++) {
++		if (strcmp(argv[i], "--windowed") == 0 || strcmp(argv[i], "--fullscreen") == 0) {
++			args[count++] = (char *)"+set";
++			args[count++] = (char *)"r_fullscreen";
++			args[count++] = (char *)(argv[i][2] == 'f' ? "1" : "0");
++		} else if (i > 0 && i == argc - 1 && argv[i][0] == '/' && argv[i-1][0] != '+'
++				&& (i < 3 || argv[i-2][0] != '+')) {
++			D3_snprintfC99(game_path, sizeof(game_path), "%s", argv[i]);
++		} else {
++			args[count++] = argv[i];
++		}
++	}
++	args[count] = NULL;
++	argc = count;
++	argv = args;
++#endif
++
+ 	// Prevent running Doom 3 as root
+ 	// Borrowed from Yamagi Quake II
++#ifndef __HAIKU__ // whose one user it is
+ 	if (getuid() == 0) {
+ 		printf("Doom 3 shouldn't be run as root! Backing out to save your ass. If\n");
+ 		printf("you really know what you're doing, edit neo/sys/linux/main.cpp and remove\n");
+@@ -417,6 +470,7 @@ int main(int argc, char **argv) {
+ 
+ 		return 1;
+ 	}
++#endif
+ 	// fallback path to the binary for systems without /proc
+ 	// while not 100% reliable, its good enough
+ 	if (argc > 0) {
+diff --git a/neo/sys/platform.h b/neo/sys/platform.h
+index 8d32260..fa7de44 100644
+--- a/neo/sys/platform.h
++++ b/neo/sys/platform.h
+@@ -187,7 +187,7 @@ If you have questions concerning this license or the applicable additional terms
+ 
+ 
+ // Unix
+-#ifdef __unix__
++#if defined(__unix__) || defined(__HAIKU__)
+ 
+ #ifdef	__GNUC__
+   // NOTE: Do *not* use __builtin_alloca_with_align(), unlike regular alloca it frees at end of block instead of end of function !
+diff --git a/neo/sys/posix/posix_main.cpp b/neo/sys/posix/posix_main.cpp
+index bb0232b..2a944e6 100644
+--- a/neo/sys/posix/posix_main.cpp
++++ b/neo/sys/posix/posix_main.cpp
+@@ -39,6 +39,11 @@ If you have questions concerning this license or the applicable additional terms
+ #include <signal.h>
+ #include <fcntl.h>
+ 
++#ifdef __HAIKU__
++#include <OS.h>
++#include <image.h>
++#endif
++
+ #include "sys/platform.h"
+ #include "idlib/containers/StrList.h"
+ #include "framework/FileSystem.h"
+@@ -1351,5 +1356,19 @@ void Sys_Error(const char *error, ...) {
+ 	va_end( argptr );
+ 	Sys_Printf( "\n" );
+ 
++#ifdef __HAIKU__
++	// Said in an alert, as there is no terminal to read it in
++	char text[ 4096 ];
++	va_start( argptr, error );
++	idStr::vsnPrintf( text, sizeof( text ), error, argptr );
++	va_end( argptr );
++	const char *alert[] = { "/bin/alert", "--stop", text, NULL };
++	thread_id thread = load_image( 3, alert, (const char **)environ );
++	if ( thread >= 0 ) {
++		status_t result;
++		wait_for_thread( thread, &result );
++	}
++#endif
++
+ 	Posix_Exit( EXIT_FAILURE );
+ }
