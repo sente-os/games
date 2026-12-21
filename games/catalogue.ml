@@ -77,6 +77,7 @@ let game ~folder ~programs package =
                  data = optional "data";
                  data_check = optional "data-check";
                  data_help = optional "data-help";
+                 gog = optional "gog";
                  downloads =
                    List.filter_map
                      (fun (key, value) ->

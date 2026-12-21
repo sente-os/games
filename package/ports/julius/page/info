@@ -3,6 +3,7 @@ program	games/julius/Julius
 signature	application/x-vnd.bvschaik-julius
 data	Caesar III
 data-check	c3.eng
+gog	https://www.gog.com/game/caesar_3
 window	--windowed
 full-screen	--fullscreen
 title	Caesar III

@@ -60,6 +60,7 @@ type programs = {
   player :
     name:string -> signature:string -> (string, Guitype_haiku.error) result;
       (** {!Games.Player.copy}, of the player installed. *)
+  open_url : string -> (unit, Guitype.Program.error) result;
 }
 (** {!Guitype.Program}, for what Games starts. *)
 

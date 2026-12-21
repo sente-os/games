@@ -15,6 +15,9 @@ type computer = {
   clock : Clock.t;
   mutable sente : string list option;
       (** The packages Sente's repository offers, while it is enabled. *)
+  mutable sente_at : string;  (** Its address. *)
+  mutable catalogue : string -> unit;
+      (** Its catalogue, being fetched from this address. *)
   mutable others : (string * string) list;  (** The other repositories. *)
   mutable known : (string * string) list;
   mutable installed : string list;
@@ -74,6 +77,7 @@ let catalogue =
         "title\tCaesar III";
         "data\tCaesar III";
         "data-check\tC3.eng";
+        "gog\thttps://gog.example.org/caesar_3";
         "window\t--windowed";
       ] );
     ( "xonotic",
@@ -107,6 +111,8 @@ let computer root clock =
       root;
       clock;
       sente = Some (emulators @ pc_games @ [ "innoextract" ]);
+      sente_at = sente_url;
+      catalogue = ignore;
       others = [];
       known = [];
       installed = emulators;
@@ -155,7 +161,7 @@ let repositories c : P.repository list =
   in
   List.map (repository [ "one" ]) c.others
   @ List.map
-      (fun packages -> repository packages ("Sente", sente_url))
+      (fun packages -> repository packages ("Sente", c.sente_at))
       (Option.to_list c.sente)
 
 let verb : P.change -> string = function
@@ -240,7 +246,7 @@ let this c : Computer.t =
       };
     web =
       {
-        catalogue = (fun ~url:_ ~cache:_ -> Ok ());
+        catalogue = (fun ~url ~cache:_ -> Ok (c.catalogue url));
         picture =
           (fun ~url:_ file ->
             if c.pictures then begin
@@ -289,6 +295,11 @@ let this c : Computer.t =
             in
             Ok (note c (String.concat " " ("send" :: name :: said))));
         player = (fun ~name ~signature:_ -> Ok (at c name));
+        open_url =
+          (fun url ->
+            or_fails c
+              (fun why -> `Launch why)
+              (fun () -> note c ("open " ^ url)));
       };
     files =
       {
@@ -500,6 +511,7 @@ let tells_of_game =
           "Two commandos.";
           "NES";
           "Konami";
+          "FCEUmm 1.0-1";
           "Ultra Games";
           "\"1988\"";
           "Shooter, Platformer";
@@ -516,6 +528,14 @@ let tells_of_game =
       Headless.press t "Back";
       open_page t "Solitaire";
       shows t "Cards, Patience";
+      shows t "Version";
+      shows t "1.0-1";
+      hides t "Engine version";
+      Headless.press t "Back";
+      open_page t "Caesar III";
+      shows t "Engine version";
+      Headless.press t "Back";
+      open_page t "Solitaire";
       shows t {|button "Install"|})
 
 let plays_console =
@@ -853,6 +873,21 @@ let asks_for_files =
       Headless.press t "Show in Tracker";
       did t c [ "reveal Caesar III" ])
 
+let sold =
+  test "a game that GOG sells has a link to its page there" (fun t c ->
+      open_page t "Xonotic";
+      hides t "Buy on GOG";
+      Headless.select t "All games (3)";
+      open_page t "Caesar III";
+      shows t "Shop";
+      shows t "Buy on GOG";
+      Headless.key t Enter;
+      did t c [ "open https://gog.example.org/caesar_3" ];
+      c.fails <- Some "no browser";
+      Headless.key t Enter;
+      shows t "Games could not open Caesar III's page on GOG";
+      shows t "no browser")
+
 let files_cut_short =
   test "a game's files that could not all be copied are asked for again"
     ~before:(fun c ->
@@ -996,6 +1031,29 @@ let looks_again =
       shows t "Not installed";
       Clock.set_time c.clock (Mtime.of_uint64_ns 3_000_000_000L);
       shows t {|button "Play"|})
+
+(* As pkgman and Bento can, while Games is open. *)
+let repository_moved =
+  test "a repository moved elsewhere has its catalogue fetched" (fun t c ->
+      hides t "Updating the list of games";
+      let fetched, finish = Eio.Promise.create () in
+      let from = ref [] in
+      c.catalogue <-
+        (fun url ->
+          from := url :: !from;
+          Eio.Promise.await fetched;
+          add_to_catalogue c ("chess", [ "title\tChess" ]));
+      c.sente <- Some (("chess" :: emulators) @ pc_games);
+      c.sente_at <- "https://moved.example.org/arm64";
+      c.changes <- 1;
+      Headless.settle t;
+      Clock.set_time c.clock (Mtime.of_uint64_ns 3_000_000_000L);
+      shows t "Updating the list of games";
+      hides t "Chess";
+      Eio.Promise.resolve finish ();
+      shows t "Chess";
+      hides t "Updating the list of games";
+      Alcotest.(check (list string)) "from its new address" [ c.sente_at ] !from)
 
 (* What is kept in message files and in files' attributes, which Haiku alone
    has. *)
@@ -1253,11 +1311,13 @@ let () =
           trash_fails;
           shared_files;
           asks_for_files;
+          sold;
           files_cut_short;
           unpacks;
           unpacker_missing;
           downloads;
           looks_again;
+          repository_moved;
         ] );
       ("what is kept", [ keeps ]);
       ("settings", [ sets_emulators; sets_consoles; menu_of_console ]);

@@ -3,6 +3,7 @@ program	games/vcmi/vcmiclient
 signature	application/x-vnd.vcmi-client
 data	Heroes III
 data-check	Heroes3.exe
+gog	https://www.gog.com/game/heroes_of_might_and_magic_3_complete_edition
 window	--windowed
 full-screen	--fullscreen
 title	Heroes of Might and Magic III

@@ -3,6 +3,7 @@ program	games/ioquake3/ioquake3
 signature	application/x-vnd.ioquake3
 data	Quake III Arena
 data-check	baseq3
+gog	https://www.gog.com/game/quake_iii_arena
 window	--windowed
 full-screen	--fullscreen
 title	Quake III Arena

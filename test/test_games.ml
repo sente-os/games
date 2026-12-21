@@ -688,6 +688,7 @@ let native ?(window = []) ?(full_screen = []) package : G.Game.t =
           data = None;
           data_check = None;
           data_help = None;
+          gog = None;
           downloads = [];
           pictures = [];
           window;

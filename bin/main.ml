@@ -100,7 +100,7 @@ let () =
   let about =
     {
       App.name = "Games";
-      version = "0.6.0";
+      version = Version.number;
       description =
         String.concat "\n\n"
           ("Your console and PC games, played from their covers."
