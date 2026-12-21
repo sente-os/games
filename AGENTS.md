@@ -73,6 +73,9 @@ package/      its package's build and icons; src/, the player
   authors' release with the one SDL2 or SDL3 here: Lovat too, though it is our
   own, from a release of `sente-os/lovat`. So a fix to SDL reaches each by
   raising its `REVISION`.
+- Games and each engine are checked, built and released apart: a change to one
+  starts no other's. So a pull request changes Games or an engine, never both,
+  and nothing of Games' reads `package/ports/`.
 - A native game's files are its player's own, asked for once, unless its makers
   give them to anyone: its page's `info` then has a `download` line for each,
   read by `games/downloads.ml`, a piece of their own archive with its place,

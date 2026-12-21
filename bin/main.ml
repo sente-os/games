@@ -16,8 +16,15 @@ let signature = "application/x-vnd.sente-games"
    next: its extension, ".md", is Markdown's too. *)
 let game_rule = {|0.8 [256:257] ("SEGA")|}
 
+let system_folder which =
+  match Files.folder which with
+  | Ok path -> path
+  | Error e ->
+      prerr_endline (Files.error_to_string e);
+      exit 1
+
 let folders () : Computer.folders =
-  let in_ folder name = Filename.concat (Files.folder folder) name in
+  let in_ folder name = Filename.concat (system_folder folder) name in
   let make path =
     (match Sys.mkdir path 0o755 with () -> () | exception Sys_error _ -> ());
     path
@@ -70,9 +77,9 @@ let () =
   (match
      G.Cartridge.move
        {
-         settings = Files.folder Settings;
-         data = Files.folder Data;
-         cache = Files.folder Cache;
+         settings = system_folder Settings;
+         data = system_folder Data;
+         cache = system_folder Cache;
        }
        ~game_type:Browser.game_type
    with

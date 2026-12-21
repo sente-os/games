@@ -68,10 +68,12 @@ type t = {
 let player (f : folders) = Filename.concat f.data "Player"
 
 let known_file () =
-  Filename.concat (Files.folder Settings) "Repositories_settings"
+  Result.map
+    (fun settings -> Filename.concat settings "Repositories_settings")
+    (Files.folder Settings)
 
 let known () =
-  match Haiku.Message.read (known_file ()) with
+  match Result.bind (known_file ()) Haiku.Message.read with
   | Error (`Storage _) -> []
   | Ok message ->
       let strings field =
@@ -88,7 +90,7 @@ let known () =
 
 let keep_known known =
   let others =
-    match Haiku.Message.read (known_file ()) with
+    match Result.bind (known_file ()) Haiku.Message.read with
     | Error (`Storage _) -> []
     | Ok message ->
         List.filter
@@ -102,8 +104,9 @@ let keep_known known =
       known
   in
   Result.map_error Haiku.error_to_string
-    (Haiku.Message.write (known_file ())
-       (others @ strings "repo_name" fst @ strings "repo_url" snd))
+    (Result.bind (known_file ()) (fun file ->
+         Haiku.Message.write file
+           (others @ strings "repo_name" fst @ strings "repo_url" snd)))
 
 (* Where the system keeps a copy of each repository it has, one file each. *)
 let repositories_cache = "/boot/system/cache/package-repositories"
