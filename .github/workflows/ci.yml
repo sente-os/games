@@ -1,3 +1,5 @@
+# Checks Games, and builds it, when Games changed: an engine's change is
+# checked by ports.yml alone.
 name: Check a change
 
 on:
@@ -9,7 +11,29 @@ permissions:
   contents: read
 
 jobs:
+  changed:
+    runs-on: ubuntu-24.04
+    outputs:
+      games: ${{ steps.changed.outputs.games }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          files=$(git diff --name-only "$BASE...HEAD")
+          if grep -qvE '^(package/ports/|\.github/workflows/(release-)?ports?\.yml$)' <<< "$files"
+          then games=true; else games=false; fi
+          echo "games=$games" >> "$GITHUB_OUTPUT"
+
+  # GitHub requires test, and takes one skipped as passed, so it is skipped
+  # only when Games is known not to have changed.
   test:
+    needs: changed
+    if: ${{ !cancelled() && needs.changed.outputs.games != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -27,6 +51,8 @@ jobs:
       - run: make test OPAM="opam exec --"
 
   haiku:
+    needs: changed
+    if: ${{ !cancelled() && needs.changed.outputs.games != 'false' }}
     uses: sente-os/packages/.github/workflows/build.yml@main
     with:
       app: games

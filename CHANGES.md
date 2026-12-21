@@ -1,5 +1,15 @@
 # Changes
 
+## 0.6.1 (2026-12-21)
+
+Text sits where it should, and a system with no folder for settings is told of.
+
+### Fixed
+
+- Text stands in the middle of its buttons and fields, whatever its font.
+- Games says so and stops when the system names no folder for its settings, and
+  no longer goes on without one.
+
 ## 0.6.0 (2026-12-19)
 
 A PC game's installer, as GOG gives it, is all Games needs.

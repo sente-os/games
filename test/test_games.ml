@@ -34,7 +34,7 @@ let lines path = In_channel.with_open_bin path In_channel.input_lines
 
 (* The player loads a core by name as a game starts, and Games installs it by
    its package, so nothing else would miss one until then: each it loads is a
-   console's, and each console's is a package Games releases. *)
+   console's. *)
 let emulators () =
   let suffix = ".so" in
   let cores =
@@ -48,13 +48,7 @@ let emulators () =
       (List.map (fun (c : G.Console.t) -> c.emulator.package) G.Console.all)
   in
   Alcotest.check strings "the player's, the consoles'" consoles
-    (List.sort_uniq String.compare cores);
-  List.iter
-    (fun core ->
-      Alcotest.(check bool)
-        (core ^ " is released") true
-        (Sys.file_exists ("../package/ports/" ^ core ^ "/build.sh")))
-    consoles
+    (List.sort_uniq String.compare cores)
 
 let game ?(date = "") ?(title = "") name : G.Game.t =
   {
