@@ -13,6 +13,8 @@ PC games play with no repository, and screenshots fill a game's page.
 
 ### Changed
 
+- The package names its repository on GitHub as its homepage first, which
+  HaikuDepot links to, and getsente.io second.
 - A PC game's page says Engine version where it is played on an engine of
   another name, as Commandos is on Lovat, and Version where it is not.
 
