@@ -34,4 +34,5 @@ val fetch :
   (unit, [> Guitype_web.error ]) result
 (** [fetch web ~url ~cache] copies the catalogue of the repository at [url] into
     [cache]: its index and the games' pages each time, as they change, and their
-    pictures once, as they do not. *)
+    pictures once, as each is named by its content: one a page no longer names
+    goes. *)

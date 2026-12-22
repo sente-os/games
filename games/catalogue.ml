@@ -219,6 +219,15 @@ let fetch web ~url ~cache =
                       List.filter_map Fun.id [ p.cover; p.background; p.logo ]
                       @ p.screenshots
                 in
+                (* A picture is named by its content, so one its page no longer
+                   names is an old one, and goes. *)
+                let keep = file :: pictures in
+                Array.iter
+                  (fun name ->
+                    if not (List.mem name keep) then
+                      try Sys.remove (Filename.concat into name)
+                      with Sys_error _ -> ())
+                  (try Sys.readdir into with Sys_error _ -> [||]);
                 let rec pictures_of = function
                   | [] -> each rest
                   | name :: others -> (
