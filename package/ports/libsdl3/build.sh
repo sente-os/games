@@ -1,6 +1,6 @@
 #!/bin/bash
 NAME=libsdl3 VERSION=3.4.22 REVISION=1
-SUMMARY="SDL 3, to build Games' native games with"
+SUMMARY="A multimedia library, version 3, to build Games' native games with"
 DESCRIPTION="The library their screen, sound and controls go through, static: \
 each game is linked with it, and needs nothing of this package to run."
 LICENSE="Zlib" COPYRIGHT="1997-2026 Sam Lantinga"

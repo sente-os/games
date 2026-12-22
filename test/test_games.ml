@@ -233,14 +233,26 @@ let file ?inflated ~offset ~archive path content =
   }
 
 let downloads_read () =
-  let read text = Option.is_some (D.file_of_string text) in
-  let is what expected text = Alcotest.(check bool) what expected (read text) in
-  is "a piece" true "data/a.pk3 https://example.org/all.zip 10 20 abc";
-  is "one deflated" true "a https://example.org/all.zip 10 20 abc 40";
-  is "out of the folder" false "../a https://example.org/all.zip 10 20 abc";
-  is "from the root" false "/a https://example.org/all.zip 10 20 abc";
-  is "no size" false "a https://example.org/all.zip 10 x abc";
-  is "too little" false "a https://example.org/all.zip"
+  let read text = Result.is_ok (Wiretype.Toml.decode D.file_shape text) in
+  let is what expected ?(more = "") path =
+    Alcotest.(check bool)
+      what expected
+      (read
+         (Printf.sprintf
+            "path = %S\n\
+             url = \"https://example.org/all.zip\"\n\
+             offset = 10\n\
+             size = 20\n\
+             digest = \"abc\"\n\
+             %s"
+            path more))
+  in
+  is "a piece" true "data/a.pk3";
+  is "one deflated" true "a" ~more:"inflated = 40\n";
+  is "out of the folder" false "../a";
+  is "from the root" false "/a";
+  is "no size" false "a" ~more:"size = 0\n";
+  Alcotest.(check bool) "too little" false (read "path = \"a\"\n")
 
 (* An archive that loses the connection after so many bytes of each ask, and
    tells what it was asked for. *)
@@ -339,54 +351,140 @@ let catalogue () =
   Alcotest.check opt_string "none" None (G.Catalogue.base_url "name=Sente\n");
   Alcotest.check strings "an index" [ "julius"; "vcmi" ]
     (G.Catalogue.index_of_string "julius\n\n../x/y\nvcmi\n");
-  let dir = folder () in
+  let dir = folder () and programs = folder () in
   write (Filename.concat dir "index") "julius\nbroken\n";
   Sys.mkdir (Filename.concat dir "julius") 0o755;
   Sys.mkdir (Filename.concat dir "broken") 0o755;
   write
-    (Filename.concat dir "julius/info")
-    "package\tjulius\n\
-     program\tgames/julius/Julius\n\
-     signature\tapplication/x-vnd.julius\n\
-     data\tCaesar III\n\
-     download\ta https://example.org/all.zip 0 5 abc\n\
-     download\tdata/b https://example.org/all.zip 5 6 def\n\
-     window\t--windowed\n\
-     full-screen\t--fullscreen --high\n\
-     title\tCaesar III\n\
-     description\tA city.\\nRome.\n\
-     pictures\tcover.jpg logo.png\n";
-  write (Filename.concat dir "broken/info") "title\tNo program\n";
-  match G.Catalogue.read ~folder:dir ~programs:"/boot/system/data/Games" with
+    (Filename.concat dir "julius/julius.toml")
+    "title = \"Julius\"\n\
+     categories = [\"games\"]\n\n\
+     [game]\n\
+     title = \"Caesar III\"\n\
+     released = 1998-09-30\n\
+     store = \"https://example.org/caesar_3\"\n\
+     cover = \"cover.jpg\"\n\
+     logo = \"logo.png\"\n\
+     screenshots = [\"screenshot-1.jpg\", \"missing.jpg\"]\n\
+     description = \"\"\"\n\
+     A city.\n\
+     Rome.\"\"\"\n";
+  List.iter
+    (fun name -> write (Filename.concat dir ("julius/" ^ name)) "")
+    [ "cover.jpg"; "logo.png"; "screenshot-1.jpg" ];
+  write (Filename.concat dir "broken/broken.toml") "[game]\ntitle = 1\n";
+  (match G.Catalogue.read ~folder:dir ~programs with
   | [ ({ kind = Native n; _ } as g) ] ->
       Alcotest.check Alcotest.string "its title" "Caesar III" (G.Game.title g);
-      Alcotest.check Alcotest.string "its program"
-        "/boot/system/data/Games/games/julius/Julius" n.program;
-      Alcotest.check opt_string "its files" (Some "Caesar III") n.data;
-      Alcotest.check strings "what is downloaded for it" [ "a"; "data/b" ]
-        (List.map (fun (f : D.file) -> f.path) n.downloads);
-      Alcotest.check strings "its pictures"
-        [ "cover.jpg"; "logo.png" ]
-        n.pictures;
-      Alcotest.check strings "its options in a window" [ "--windowed" ] n.window;
-      Alcotest.check strings "and in full screen"
-        [ "--fullscreen"; "--high" ]
-        n.full_screen;
+      Alcotest.check Alcotest.string "its date" "1998-09-30" g.date;
+      Alcotest.check opt_string "what plays it, of another title"
+        (Some "Julius") n.engine;
+      Alcotest.check opt_string "where it is sold"
+        (Some "https://example.org/caesar_3") n.store;
+      Alcotest.check opt_string "its cover"
+        (Some (Filename.concat dir "julius/cover.jpg"))
+        n.cover;
+      Alcotest.check opt_string "no background" None n.background;
+      Alcotest.check strings "the screenshots that are there"
+        [ Filename.concat dir "julius/screenshot-1.jpg" ]
+        n.screenshots;
+      Alcotest.check Alcotest.bool "no run while it is not installed" true
+        (Option.is_none n.run);
       Alcotest.check Alcotest.string "line breaks" "A city.\nRome."
         g.description
-  | games -> Alcotest.failf "%d games, not Caesar III alone" (List.length games)
+  | games -> Alcotest.failf "%d games, not Caesar III alone" (List.length games));
+  Sys.mkdir (Filename.concat programs "games") 0o755;
+  write
+    (Filename.concat programs "games/julius.toml")
+    "program = \"julius/Julius\"\n\
+     signature = \"application/x-vnd.julius\"\n\
+     window = [\"--windowed\"]\n\
+     full-screen = [\"--fullscreen\", \"--high\"]\n\n\
+     [data]\n\
+     name = \"Caesar III\"\n\
+     check = \"c3.eng\"\n\n\
+     [[data.downloads]]\n\
+     path = \"a\"\n\
+     url = \"https://example.org/all.zip\"\n\
+     offset = 0\n\
+     size = 5\n\
+     digest = \"abc\"\n\n\
+     [[data.downloads]]\n\
+     path = \"data/b\"\n\
+     url = \"https://example.org/all.zip\"\n\
+     offset = 5\n\
+     size = 6\n\
+     digest = \"def\"\n";
+  write
+    (Filename.concat programs "games/xonotic.toml")
+    "program = \"xonotic/xonotic\"\nsignature = \"application/x-vnd.xonotic\"\n";
+  match G.Catalogue.read ~folder:dir ~programs with
+  | [
+   ({ kind = Native { run = Some r; _ }; _ } as g);
+   ({ kind = Native { run = Some _; _ }; _ } as alone);
+  ] ->
+      Alcotest.check Alcotest.string "still its title" "Caesar III"
+        (G.Game.title g);
+      Alcotest.check Alcotest.string "its program"
+        (Filename.concat programs "games/julius/Julius")
+        r.program;
+      Alcotest.check opt_string "its files" (Some "Caesar III") r.data;
+      Alcotest.check opt_string "known by" (Some "c3.eng") r.data_check;
+      Alcotest.check strings "what is downloaded for it" [ "a"; "data/b" ]
+        (List.map (fun (f : D.file) -> f.path) r.downloads);
+      Alcotest.check strings "its options in a window" [ "--windowed" ] r.window;
+      Alcotest.check strings "and in full screen"
+        [ "--fullscreen"; "--high" ]
+        r.full_screen;
+      Alcotest.check Alcotest.string
+        "one installed that the catalogue lacks, by its package" "xonotic"
+        (G.Game.title alone)
+  | games ->
+      Alcotest.failf "%d games, not Caesar III and Xonotic" (List.length games)
+
+(* Each engine's run file, as its package installs it, reads as Games reads
+   it. *)
+let run_files () =
+  let ports = "../package/ports" and programs = folder () in
+  Sys.mkdir (Filename.concat programs "games") 0o755;
+  let engines =
+    List.filter
+      (fun port -> Sys.file_exists (Filename.concat ports (port ^ "/run.toml")))
+      (List.sort String.compare (Array.to_list (Sys.readdir ports)))
+  in
+  List.iter
+    (fun port ->
+      write
+        (Filename.concat programs ("games/" ^ port ^ ".toml"))
+        (In_channel.with_open_bin
+           (Filename.concat ports (port ^ "/run.toml"))
+           In_channel.input_all))
+    engines;
+  Alcotest.(check bool) "there are some" true (List.length engines > 10);
+  let read =
+    List.filter_map
+      (fun (g : G.Game.t) ->
+        match g.kind with
+        | Native { package; run = Some _; _ } -> Some package
+        | Native { run = None; _ } | Console _ -> None)
+      (G.Catalogue.read ~folder:(folder ()) ~programs)
+  in
+  Alcotest.check strings "every one" engines read
 
 let available () =
   let dir = folder () in
   Sys.mkdir (Filename.concat dir "games") 0o755;
-  write (Filename.concat dir "games/julius") "";
+  write
+    (Filename.concat dir "games/julius.toml")
+    "program = \"julius/Julius\"\nsignature = \"x\"\n";
   write (Filename.concat dir "index") "julius\nvcmi\nhalf_life\n";
   List.iter
     (fun package ->
       Sys.mkdir (Filename.concat dir package) 0o755;
       write
-        (Filename.concat dir (package ^ "/info"))
-        (Printf.sprintf "program\tgames/%s\nsignature\tx\n" package))
+        (Filename.concat dir (package ^ "/" ^ package ^ ".toml"))
+        (Printf.sprintf "[game]\ntitle = %S\ndescription = \"A game.\"\n"
+           package))
     [ "julius"; "vcmi"; "half_life" ];
   let games = G.Catalogue.read ~folder:dir ~programs:dir in
   let check what expected repository =
@@ -683,16 +781,24 @@ let native ?(window = []) ?(full_screen = []) package : G.Game.t =
       Native
         {
           package;
-          program = "/games/" ^ package;
-          signature = "application/x-vnd." ^ package;
-          data = None;
-          data_check = None;
-          data_help = None;
-          gog = None;
-          downloads = [];
-          pictures = [];
-          window;
-          full_screen;
+          engine = None;
+          store = None;
+          cover = None;
+          background = None;
+          logo = None;
+          screenshots = [];
+          run =
+            Some
+              {
+                program = "/games/" ^ package;
+                signature = "application/x-vnd." ^ package;
+                window;
+                full_screen;
+                data = None;
+                data_check = None;
+                data_help = None;
+                downloads = [];
+              };
         };
   }
 
@@ -801,6 +907,7 @@ let () =
           Alcotest.test_case "downloads go on" `Quick downloads_go_on;
           Alcotest.test_case "downloads fail" `Quick downloads_fail;
           Alcotest.test_case "installers" `Quick installers;
+          Alcotest.test_case "each engine's run file" `Quick run_files;
           Alcotest.test_case "what can be installed" `Quick available;
           Alcotest.test_case "Sente's repository" `Quick repository;
           Alcotest.test_case "consoles named in a sentence" `Quick console_names;

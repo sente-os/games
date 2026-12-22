@@ -93,10 +93,12 @@ let publish_installed (c : Computer.t) ~installed (native : G.Game.t list) =
          Haiku.Attribute.write ~name:"Game:Package" path (String n.package)
        with
       | Ok () | Error (`Storage _) -> ());
-      if List.mem "cover.jpg" n.pictures then
-        c.files.set_cover path ~picture:(Filename.concat g.path "cover.jpg");
-      match Haiku.Attribute.copy ~from:n.program ~into:path "BEOS:ICON" with
-      | Ok () | Error (`Storage _) -> ())
+      Option.iter (fun picture -> c.files.set_cover path ~picture) n.cover;
+      match n.run with
+      | None -> ()
+      | Some r -> (
+          match Haiku.Attribute.copy ~from:r.program ~into:path "BEOS:ICON" with
+          | Ok () | Error (`Storage _) -> ()))
     wanted
 
 (* Whether [folder] has a file named [name], in any case, as a game's files
@@ -480,16 +482,16 @@ let play_console m (g : G.Game.t) (console : G.Console.t) =
 
 (* A native game: started with its options for a window or full screen,
    then the folder of its files, or brought to the front if it runs. *)
-let launch m (g : G.Game.t) (n : G.Game.native) =
-  if not (m.computer.programs.activate n.signature) then
+let launch m (g : G.Game.t) (r : G.Game.run) =
+  if not (m.computer.programs.activate r.signature) then
     let arguments =
       G.Game_settings.options g (display m g)
       @
-      match n.data with
+      match r.data with
       | Some data -> [ Filename.concat m.folders.games data ]
       | None -> []
     in
-    match m.computer.programs.start ~arguments n.program with
+    match m.computer.programs.start ~arguments r.program with
     | Ok () -> ()
     | Error e ->
         Dialog.tell ~kind:Stop
@@ -641,12 +643,14 @@ let uninstall m (g : G.Game.t) (n : G.Game.native) =
         | Native o ->
             (not (String.equal o.package n.package))
             && installed m o
-            && Option.equal String.equal o.data (Some data)
+            && Option.equal String.equal
+                 (Option.bind o.run (fun (r : G.Game.run) -> r.data))
+                 (Some data)
         | Console _ -> false)
       (R.get m.native)
   in
   let files =
-    match n.data with
+    match Option.bind n.run (fun (r : G.Game.run) -> r.data) with
     | Some data when not (shared data) ->
         let folder = Filename.concat m.folders.games data in
         if Sys.file_exists folder then Some folder else None
@@ -667,9 +671,11 @@ let uninstall m (g : G.Game.t) (n : G.Game.native) =
                 %s can stay in Games' folder for when it is installed again, \
                 or go to the Trash."
                title
-               (match n.downloads with
-               | [] -> "The original game's files, and your saves among them,"
-               | _ :: _ -> "The files Games downloaded for it"))
+               (match n.run with
+               | Some { downloads = _ :: _; _ } ->
+                   "The files Games downloaded for it"
+               | Some { downloads = []; _ } | None ->
+                   "The original game's files, and your saves among them,"))
           ~buttons:
             [
               ("Cancel", Cancel);
@@ -692,7 +698,11 @@ let uninstall m (g : G.Game.t) (n : G.Game.native) =
           ~buttons:[ ("Cancel", false); ("Uninstall all", true) ]
           ()
   in
-  if m.computer.programs.activate n.signature then
+  if
+    Option.fold ~none:false
+      ~some:(fun (r : G.Game.run) -> m.computer.programs.activate r.signature)
+      n.run
+  then
     Dialog.tell ~kind:Stop
       (Printf.sprintf "%s is running: quit it before uninstalling it." title)
   else
@@ -780,10 +790,11 @@ let unpack_installer m (n : G.Game.native) ~title ~check ~into installer =
 (* The files of the original game a native game needs, as Caesar III's
    from a copy the user owns: asked for once, and copied into Games'
    folder, so the game has them wherever they came from. *)
-let ask_for_files m (g : G.Game.t) (n : G.Game.native) ~data ~check =
+let ask_for_files m (g : G.Game.t) (n : G.Game.native) (r : G.Game.run) ~data
+    ~check =
   let title = G.Game.title g in
   let how =
-    Option.value n.data_help
+    Option.value r.data_help
       ~default:
         "Choose the installer you downloaded, such as GOG's, or the folder the \
          game is installed in."
@@ -819,26 +830,26 @@ let ask_for_files m (g : G.Game.t) (n : G.Game.native) ~data ~check =
           Eio_unix.run_in_systhread (fun () ->
               G.Installer.copy_folder ~from ~into)
         with
-        | Ok () -> launch m g n
+        | Ok () -> launch m g r
         | Error why ->
             Dialog.tell ~kind:Stop
               (Printf.sprintf "Games could not copy the files of %s: %s" title
                  why))
 
-let missing_files m (n : G.Game.native) =
-  match n.data with
+let missing_files m (r : G.Game.run) =
+  match r.data with
   | None -> []
   | Some data ->
       G.Downloads.missing
         ~folder:(Filename.concat m.folders.games data)
-        n.downloads
+        r.downloads
 
 (* The files of a game whose makers give them to anyone, fetched from them
    into Games' folder. It takes long, so the game is not started at the end:
    the person is told. *)
-let fetch_files m (g : G.Game.t) (n : G.Game.native) ~data =
+let fetch_files m (g : G.Game.t) (n : G.Game.native) (r : G.Game.run) ~data =
   let title = G.Game.title g in
-  let total = G.Downloads.total n.downloads in
+  let total = G.Downloads.total r.downloads in
   let text =
     Printf.sprintf
       "%s needs its files, %.1f GB, which its makers give to anyone. Games \
@@ -869,7 +880,7 @@ let fetch_files m (g : G.Game.t) (n : G.Game.native) ~data =
         at bytes
       end
     in
-    at (total - G.Downloads.total (missing_files m n));
+    at (total - G.Downloads.total (missing_files m r));
     let ended =
       Fun.protect
         ~finally:(fun () -> R.set m.set_fetching None)
@@ -882,7 +893,7 @@ let fetch_files m (g : G.Game.t) (n : G.Game.native) ~data =
                    ~pause:(fun () ->
                      Eio.Time.Mono.sleep_span m.computer.clock look_again)
                    ~folder:(Filename.concat m.folders.games data)
-                   ~on_progress n.downloads))
+                   ~on_progress r.downloads))
             (fun () ->
               Eio.Promise.await stopped;
               Ok `Stopped))
@@ -920,21 +931,29 @@ let play m (g : G.Game.t) =
       if G.Repository.offers (R.get m.repository) n.package then
         install m ~package:n.package ~title:(G.Game.title g)
       else unavailable m ~what:(G.Game.title g)
-  | Native ({ data = Some data; _ } as n)
-    when not (List.is_empty (missing_files m n)) ->
-      one_at_a_time m g (fun () -> fetch_files m g n ~data)
-  | Native ({ downloads = _ :: _; _ } as n) -> launch m g n
-  | Native ({ data = Some data; data_check = Some check; _ } as n)
+  | Native { run = None; _ } ->
+      Dialog.tell ~kind:Stop
+        (Printf.sprintf
+           "Games cannot start %s: its package says not how. Uninstalling it \
+            and installing it again may mend it."
+           (G.Game.title g))
+  | Native ({ run = Some ({ data = Some data; _ } as r); _ } as n)
+    when not (List.is_empty (missing_files m r)) ->
+      one_at_a_time m g (fun () -> fetch_files m g n r ~data)
+  | Native { run = Some ({ downloads = _ :: _; _ } as r); _ } -> launch m g r
+  | Native
+      ({ run = Some ({ data = Some data; data_check = Some check; _ } as r); _ }
+       as n)
     when not (has_file (Filename.concat m.folders.games data) check) ->
-      one_at_a_time m g (fun () -> ask_for_files m g n ~data ~check)
-  | Native n -> launch m g n
+      one_at_a_time m g (fun () -> ask_for_files m g n r ~data ~check)
+  | Native { run = Some r; _ } -> launch m g r
 
 let buy m (g : G.Game.t) url =
   match m.computer.programs.open_url url with
   | Ok () -> ()
   | Error e ->
       Dialog.tell ~kind:Stop
-        (Printf.sprintf "Games could not open %s's page on GOG: %s"
+        (Printf.sprintf "Games could not open the page that sells %s: %s"
            (G.Game.title g)
            (Program.error_to_string e))
 
@@ -943,17 +962,21 @@ let buy m (g : G.Game.t) url =
 let show_in_tracker m (g : G.Game.t) =
   let path =
     match g.kind with
-    | Console _ -> g.path
-    | Native { data = Some data; _ }
+    | Console _ -> Some g.path
+    | Native { run = Some { data = Some data; _ }; _ }
       when Sys.file_exists (Filename.concat m.folders.games data) ->
-        Filename.concat m.folders.games data
-    | Native n -> n.program
+        Some (Filename.concat m.folders.games data)
+    | Native { run = Some r; _ } -> Some r.program
+    | Native { run = None; _ } -> None
   in
-  match m.computer.files.reveal path with
-  | Ok () -> ()
-  | Error e ->
-      Logging.warn (fun m ->
-          m "could not show %s: %s" path (Files.error_to_string e))
+  Option.iter
+    (fun path ->
+      match m.computer.files.reveal path with
+      | Ok () -> ()
+      | Error e ->
+          Logging.warn (fun m ->
+              m "could not show %s: %s" path (Files.error_to_string e)))
+    path
 
 (* A console game's file into the Trash, which can put it back, and the game out
    of the library, unless its file stays. *)
@@ -996,9 +1019,6 @@ let controls m ~console =
     | Error e ->
         Dialog.tell ~kind:Stop
           ("Games could not open its controls: " ^ Program.error_to_string e)
-
-let picture (n : G.Game.native) (g : G.Game.t) name =
-  if List.mem name n.pictures then Some (Filename.concat g.path name) else None
 
 let thumbnail m (console : G.Console.t) (g : G.Game.t) kind =
   ignore (R.get m.fetched : int);
@@ -1142,11 +1162,7 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
     | Some { kind = Console { console; _ }; _ } -> Some console
     | Some { kind = Native _; _ } | None -> None
   in
-  let native_picture name =
-    match (native (), R.get game) with
-    | Some n, Some g -> picture n g name
-    | _ -> None
-  in
+  let native_picture which = Option.bind (native ()) which in
   let console_picture kind =
     match (console (), R.get game) with
     | Some c, Some g -> thumbnail m c g kind
@@ -1190,7 +1206,7 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
   in
   let sold () =
     match R.get game with
-    | Some ({ kind = Native { gog = Some url; _ }; _ } as g) -> Some (g, url)
+    | Some ({ kind = Native { store = Some url; _ }; _ } as g) -> Some (g, url)
     | Some { kind = Native _ | Console _; _ } | None -> None
   in
   let state () =
@@ -1217,13 +1233,13 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
         in
         G.Played.text ~date:Locale.date ~last ~minutes
   in
-  (* What plays it, and its version: a game that needs its player's own files is
-     an engine, whose version is not the game's. *)
+  (* What plays it, and its version: a package that is not the game but an
+     engine for it has a title of its own, and its version is not the game's. *)
   let plays_it () =
     match (native (), console ()) with
-    | Some { data = Some _; package; _ }, _ ->
+    | Some { engine = Some _; package; _ }, _ ->
         ("Engine version", version m package)
-    | Some { data = None; package; _ }, _ -> ("Version", version m package)
+    | Some { engine = None; package; _ }, _ -> ("Version", version m package)
     | None, Some { emulator; _ } ->
         ( "Emulator",
           String.trim (emulator.name ^ " " ^ version m emulator.package) )
@@ -1233,7 +1249,9 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
      program does. *)
   let can_choose () =
     match R.get game with
-    | Some { kind = Native n; _ } -> not (List.is_empty n.full_screen)
+    | Some { kind = Native { run = Some r; _ }; _ } ->
+        not (List.is_empty r.full_screen)
+    | Some { kind = Native { run = None; _ }; _ } -> false
     | Some { kind = Console _; _ } -> true
     | None -> false
   in
@@ -1243,23 +1261,19 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
     | Some Full_screen, Window | (Some Window | None), Full_screen -> false
   in
   let screenshots () =
-    match (native (), R.get game) with
-    | Some n, Some g ->
-        List.filter_map
-          (fun name ->
-            if String.starts_with ~prefix:"screenshot-" name then
-              picture n g name
-            else None)
-          n.pictures
-    | None, _ -> List.filter_map console_picture [ G.Thumbnail.Title; Snap ]
-    | Some _, None -> []
+    match native () with
+    | Some n -> n.screenshots
+    | None -> List.filter_map console_picture [ G.Thumbnail.Title; Snap ]
   in
   <Scroll border=false>
     <Banner
       background=(match native () with
-                 | Some _ -> or_else (native_picture "background.jpg") wallpaper
+                 | Some _ ->
+                     or_else
+                       (native_picture (fun (n : G.Game.native) -> n.background))
+                       wallpaper
                  | None -> or_else (console_picture Snap) wallpaper)
-      logo=(native_picture "logo.png")
+      logo=(native_picture (fun (n : G.Game.native) -> n.logo))
       cover=(or_else (console_picture Boxart) (controller ()))>
       (field G.Game.title)
     </Banner>
@@ -1332,7 +1346,7 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
                 (fun () ->
                   <Row>
                     <Link
-                      text="Buy on GOG"
+                      text="Buy the game"
                       on_click=(fun () ->
                                    Option.iter
                                      (fun (g, url) -> buy m g url)
@@ -1656,7 +1670,7 @@ let window m ~program =
             {
               value = g.path;
               title = G.Game.title g;
-              picture = picture n g "cover.jpg";
+              picture = n.cover;
               icon = None;
               note = "";
               caption =

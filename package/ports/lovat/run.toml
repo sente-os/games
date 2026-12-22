@@ -1,0 +1,8 @@
+program = "lovat/Lovat"
+signature = "application/x-vnd.sente-lovat"
+window = ["--windowed"]
+full-screen = ["--fullscreen"]
+
+[data]
+name = "Commandos Behind Enemy Lines"
+check = "WARGAME.DIR"

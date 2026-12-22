@@ -1,6 +1,6 @@
 #!/bin/bash
 NAME=libiconv VERSION=1.18 REVISION=1
-SUMMARY="GNU libiconv, to build Games' native games with"
+SUMMARY="A character set converter, to build Games' native games with"
 DESCRIPTION="Converts text between encodings, static: a game is linked with \
 it, and needs nothing of this package to run."
 LICENSE="GNU LGPL v2.1" COPYRIGHT="1999-2024 Free Software Foundation, Inc."

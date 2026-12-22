@@ -1,10 +1,11 @@
 (** A game in the library: a console's, from a file the user added, or a native
     game of Sente's repository, from its catalogue. *)
 
-type native = {
-  package : string;  (** Installed from Sente's repository by this name. *)
-  program : string;  (** Its program's path, once its package is installed. *)
+type run = {
+  program : string;  (** Its program's path. *)
   signature : string;  (** Its program's, to find it running. *)
+  window : string list;  (** Its program's options to play in a window. *)
+  full_screen : string list;  (** And to play in full screen. *)
   data : string option;
       (** The folder of the original game's files it needs, under Games' folder,
           given to its program as its argument. *)
@@ -12,13 +13,23 @@ type native = {
   data_help : string option;
       (** How to come by them, in a sentence or two, where its shop gives no
           installer, as Steam gives none. *)
-  gog : string option;  (** Its page on GOG, where GOG sells it. *)
   downloads : Downloads.file list;
       (** Its files, where its makers give them to anyone: fetched into [data]'s
           folder, rather than asked for. *)
-  pictures : string list;  (** The files of its folder in the catalogue. *)
-  window : string list;  (** Its program's options to play in a window. *)
-  full_screen : string list;  (** And to play in full screen. *)
+}
+(** How Games starts a native game: what its package installs beside its
+    program, so that it plays with no store. *)
+
+type native = {
+  package : string;  (** Installed from Sente's repository by this name. *)
+  engine : string option;
+      (** Its package's title, where it is not the game's: what plays it. *)
+  store : string option;  (** Where the game is sold. *)
+  cover : string option;  (** Its pictures' paths, those it has. *)
+  background : string option;
+  logo : string option;
+  screenshots : string list;
+  run : run option;  (** How to start it, once its package is installed. *)
 }
 
 type kind =

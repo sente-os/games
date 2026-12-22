@@ -57,10 +57,14 @@ package/      its package's build and icons; src/, the player
   `Player <system> <path>`, copied under the game's name, as Deskbar names a
   process by its file.
 - A native game's package puts its program in `data/Games/games/<package>`,
-  where Games looks for it, and it shows nowhere else. Its page is read from
-  the repository's `games/`; while the repository is enabled, a game it has no
+  where Games looks for it, and it shows nowhere else, and beside it
+  `<package>.toml`, its `run.toml`: its program, signature, options, and the
+  files it plays, so that the game plays with no store at all. What Games shows
+  of it, its page, is the registry's of sente-os/packages, which the
+  repository's `games/` serves and a pull request there changes with no build:
+  never the package's. While the repository is enabled, a game it has no
   package of for this computer, and that is not installed, is left out.
-- An engine is a port, its recipe and page in `package/ports/`, built from its
+- An engine is a port, its recipe and `run.toml` in `package/ports/`, built from its
   authors' release with the one SDL2 or SDL3 here: Lovat too, though it is our
   own, from a release of `sente-os/lovat`. So a fix to SDL reaches each by
   raising its `REVISION`.
@@ -68,7 +72,7 @@ package/      its package's build and icons; src/, the player
   starts no other's. So a pull request changes Games or an engine, never both,
   and nothing of Games' reads `package/ports/`.
 - A native game's files are its player's own, asked for once, unless its makers
-  give them to anyone: its page's `info` then has a `download` line for each,
+  give them to anyone: its `run.toml` then has a `[[data.downloads]]` for each,
   read by `games/downloads.ml`, a piece of their own archive with its place,
   size and BLAKE2b-256. Games fetches them from there, never from Sente's
   repository, which has the engine alone.
@@ -76,9 +80,10 @@ package/      its package's build and icons; src/, the player
   installer, as GOG gives one: `games/installer.ml` unpacks it with
   `innoextract`, a port of ours that Games installs with the first, and runs
   nothing of it. A game whose shop gives no installer, as Steam gives none,
-  says in its page's `data-help` how to come by its folder. One that GOG sells
-  has its page there as `gog`, without a language, which GOG chooses: a link in
-  the game's details, as Bento's to donate is, never a button or a prompt.
+  says in its `run.toml`'s `help` how to come by its folder. One that a shop
+  sells has its page there as its page's `store`, without a language, which the
+  shop chooses: a link in the game's details, as Bento's to donate is, never a
+  button or a prompt.
 - Each ROM carries `Game:` attributes and the type
   `application/x-vnd.sente-game`. BFS indexes no time attribute, so
   `Game:Played` is an int64.

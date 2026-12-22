@@ -22,4 +22,5 @@ export SDL2_LIBS
 # Where Games looks for its native games: it is in no menu of its own.
 ocaml_program bin/lovat.exe data/Games/games/lovat/Lovat Lovat.rdef Icon.rdef
 
+games_run
 create_package games

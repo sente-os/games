@@ -1,6 +1,6 @@
 #!/bin/bash
 NAME=half_life VERSION=20261121 REVISION=5
-SUMMARY="Half-Life, on Xash3D FWGS"
+SUMMARY="The science-fiction shooter, played on Xash3D FWGS"
 DESCRIPTION="Plays Half-Life, the shooter, from the files of an installed copy: \
 its rules, monsters and weapons, from Valve's SDK as FWGS keeps it for every \
 processor. A game of Games', which starts it with the files it copied into its \
@@ -26,4 +26,5 @@ waf build -j"$JOBS" > "$WORK/build.log" 2>&1
 waf install --destdir="$STAGE" > "$WORK/install.log" 2>&1
 
 add_license LICENSE
+games_run
 create_package games xash3d

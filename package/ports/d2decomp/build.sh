@@ -1,6 +1,6 @@
 #!/bin/bash
 NAME=d2decomp VERSION=0.18.0 REVISION=1
-SUMMARY="D2Decomp, an open engine for Diablo II"
+SUMMARY="An open engine for Diablo II"
 DESCRIPTION="Plays Diablo II with its expansion, Lord of Destruction, from the \
 files of an installed copy: in a window or full screen. A game of Games', which \
 starts it with the files it copied into its own folder."
@@ -58,4 +58,5 @@ cp ffmpeg/COPYING.LGPLv2.1 "$GAME/LICENSE.FFmpeg"
 # With its signature, which SDL takes for the BApplication.
 add_resources "$APP" D2Decomp.rdef Icon.rdef
 
+games_run
 create_package games

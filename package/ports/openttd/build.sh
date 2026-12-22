@@ -1,6 +1,6 @@
 #!/bin/bash
 NAME=openttd VERSION=15.3 REVISION=4
-SUMMARY="OpenTTD, a transport company simulation"
+SUMMARY="A transport company simulation"
 DESCRIPTION="Builds a transport company of trains, road vehicles, ships and \
 aircraft, after Transport Tycoon Deluxe: in a window or full screen, alone or \
 over the network. Its graphics and sounds are the free OpenGFX and OpenSFX, so \
@@ -70,4 +70,5 @@ tar -xOf sets/opensfx-*.tar --wildcards '*/license.txt' \
 add_resources "$APP" OpenTTD.rdef Icon.rdef
 
 # Haiku has OpenGL in a package; air/OS in the system itself.
+games_run
 if [ "$ARCH" = x86_64 ]; then create_package games lib:libgl; else create_package games; fi

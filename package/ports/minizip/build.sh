@@ -1,6 +1,6 @@
 #!/bin/bash
 NAME=minizip VERSION=1.3.1 REVISION=4
-SUMMARY="Minizip, to build Games' native games with"
+SUMMARY="A zip archive library, to build Games' native games with"
 DESCRIPTION="Reads their archives, static: each game is linked with \
 it, and needs nothing of this package to run."
 LICENSE="Zlib" COPYRIGHT="1998-2010 Gilles Vollant, 2009-2010 Mathias Svensson"

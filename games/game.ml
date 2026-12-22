@@ -1,15 +1,23 @@
-type native = {
-  package : string;
+type run = {
   program : string;
   signature : string;
+  window : string list;
+  full_screen : string list;
   data : string option;
   data_check : string option;
   data_help : string option;
-  gog : string option;
   downloads : Downloads.file list;
-  pictures : string list;
-  window : string list;
-  full_screen : string list;
+}
+
+type native = {
+  package : string;
+  engine : string option;
+  store : string option;
+  cover : string option;
+  background : string option;
+  logo : string option;
+  screenshots : string list;
+  run : run option;
 }
 
 type kind =

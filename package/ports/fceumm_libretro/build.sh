@@ -1,6 +1,6 @@
 #!/bin/bash
 NAME=fceumm_libretro VERSION=20261122 REVISION=1
-SUMMARY="FCEUmm, the NES emulator, as a libretro core"
+SUMMARY="An NES emulator, as a libretro core"
 DESCRIPTION="Emulates the NES, the Famicom and their clones, such as the Dendy, \
 for a libretro frontend such as Games."
 LICENSE="GNU GPL v2" COPYRIGHT="Xodnizel, CaH4e3, the FCEU and libretro teams"

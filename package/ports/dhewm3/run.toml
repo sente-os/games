@@ -1,0 +1,8 @@
+program = "dhewm3/dhewm3"
+signature = "application/x-vnd.dhewm3"
+window = ["--windowed"]
+full-screen = ["--fullscreen"]
+
+[data]
+name = "Doom 3"
+check = "Doom3.exe"

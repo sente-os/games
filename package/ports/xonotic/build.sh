@@ -1,6 +1,6 @@
 #!/bin/bash
 NAME=xonotic VERSION=0.8.6 REVISION=3
-SUMMARY="Xonotic, a fast arena shooter"
+SUMMARY="A fast arena shooter"
 DESCRIPTION="The engine of Xonotic, a free arena shooter, against bots or over \
 the network: in a window or full screen, drawn with OpenGL on the GPU, which it \
 needs. A game of Games', which starts it with the game's files, fetched from \
@@ -48,4 +48,5 @@ cp darkplaces-sdl "$GAME/xonotic"
 add_resources "$GAME/xonotic" xonotic.rdef Icon.rdef
 
 # Haiku has OpenGL in a package; air/OS in the system itself.
+games_run
 if [ "$ARCH" = x86_64 ]; then create_package games lib:libgl; else create_package games; fi

@@ -1,0 +1,8 @@
+program = "ioquake3/ioquake3"
+signature = "application/x-vnd.ioquake3"
+window = ["--windowed"]
+full-screen = ["--fullscreen"]
+
+[data]
+name = "Quake III Arena"
+check = "baseq3"

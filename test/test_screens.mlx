@@ -31,6 +31,8 @@ type computer = {
   mutable piece : G.Downloads.get;
   mutable unpacker : string option;  (** The program, once installed. *)
   mutable covers : string list;  (** The files given one. *)
+  mutable runs : (string * string) list;
+      (** Each native game's run file, which its package installs. *)
   mutable done_ : string list;  (** What was done, newest first. *)
 }
 
@@ -58,49 +60,75 @@ let in_folder f =
 let emulators = List.map (fun (e : G.Emulator.t) -> e.package) G.Emulator.all
 
 (* Solitaire needs nothing more; Caesar III its player's own files; Xonotic
-   files its makers give, in two pieces of five bytes. *)
+   files its makers give, in two pieces of five bytes. Each its page, as the
+   registry has it, and its run file, which its package installs. *)
 let catalogue =
   let digest text = Digest.BLAKE256.(to_hex (string text)) in
   [
     ( "solitaire",
-      [
-        "title\tSolitaire";
-        "developer\tSente";
-        "genre\tCards; Patience";
-        "released\t2026-11-02";
-        "description\tKlondike, first.";
-        "pictures\tcover.jpg";
-        "full-screen\t--full";
-      ] );
+      {|[game]
+title = "Solitaire"
+developer = "Sente"
+genre = "Cards; Patience"
+released = 2026-11-02
+cover = "cover.jpg"
+description = "Klondike, first."
+|},
+      {|full-screen = ["--full"]
+|} );
     ( "julius",
-      [
-        "title\tCaesar III";
-        "data\tCaesar III";
-        "data-check\tC3.eng";
-        "gog\thttps://gog.example.org/caesar_3";
-        "window\t--windowed";
-      ] );
+      {|title = "Julius"
+
+[game]
+title = "Caesar III"
+store = "https://gog.example.org/caesar_3"
+description = "A city."
+|},
+      {|window = ["--windowed"]
+
+[data]
+name = "Caesar III"
+check = "C3.eng"
+|}
+    );
     ( "xonotic",
-      [
-        "title\tXonotic";
-        "data\tXonotic";
-        "download\tdata/one https://x.example.org/all.zip 10 5 "
-        ^ digest "first";
-        "download\tdata/two https://x.example.org/all.zip 20 5 "
-        ^ digest "other";
-      ] );
+      {|[game]
+title = "Xonotic"
+description = "An arena."
+|},
+      Printf.sprintf
+        {|[data]
+name = "Xonotic"
+
+[[data.downloads]]
+path = "data/one"
+url = "https://x.example.org/all.zip"
+offset = 10
+size = 5
+digest = "%s"
+
+[[data.downloads]]
+path = "data/two"
+url = "https://x.example.org/all.zip"
+offset = 20
+size = 5
+digest = "%s"
+|}
+        (digest "first") (digest "other") );
   ]
 
-let pc_games = List.map fst catalogue
+let pc_games = List.map (fun (package, _, _) -> package) catalogue
 
-let add_to_catalogue c (package, info) =
+let add_to_catalogue c (package, page, run) =
   let folder = at c ("cache/Catalogue/" ^ package) in
   Sys.mkdir folder 0o755;
-  write
-    (Filename.concat folder "info")
-    (String.concat "\n"
-       ([ "signature\tapplication/x-vnd." ^ package; "program\t" ^ package ]
-       @ info));
+  write (Filename.concat folder (package ^ ".toml")) page;
+  c.runs <-
+    ( package,
+      Printf.sprintf "program = %S\nsignature = %S\n%s" package
+        ("application/x-vnd." ^ package)
+        run )
+    :: c.runs;
   Out_channel.with_open_gen [ Open_append; Open_creat ] 0o644
     (at c "cache/Catalogue/index") (fun out ->
       Out_channel.output_string out (package ^ "\n"))
@@ -126,6 +154,7 @@ let computer root clock =
       piece = (fun ~url:_ ~offset:_ ~length:_ _write -> Error (`Refused "no"));
       unpacker = None;
       covers = [];
+      runs = [];
       done_ = [];
     }
   in
@@ -138,9 +167,11 @@ let computer root clock =
       "cache/Catalogue";
       "data";
       "programs";
+      "programs/games";
       "installed";
     ];
   List.iter (add_to_catalogue c) catalogue;
+  write (at c "cache/Catalogue/solitaire/cover.jpg") "";
   c
 
 let package name : P.package =
@@ -154,6 +185,17 @@ let package name : P.package =
     copyrights = [ "2026 Somebody" ];
     licenses = [ "MIT" ];
   }
+
+(* What is installed has its run file, as a package installs it; what is not,
+   none. *)
+let installed c =
+  List.iter
+    (fun (package, run) ->
+      let file = at c ("programs/games/" ^ package ^ ".toml") in
+      if List.mem package c.installed then write file run
+      else match Sys.remove file with () -> () | exception Sys_error _ -> ())
+    c.runs;
+  List.map package c.installed
 
 let repositories c : P.repository list =
   let repository packages (name, base_url) : P.repository =
@@ -208,7 +250,7 @@ let this c : Computer.t =
     packages =
       {
         repositories = (fun () -> Ok (repositories c));
-        installed = (fun () -> Ok (List.map package c.installed));
+        installed = (fun () -> Ok (installed c));
         change = change c;
         refresh = (fun _name -> Ok ());
         add_repository =
@@ -814,11 +856,17 @@ let shared_files =
   test "files another game plays with are kept without asking"
     ~before:(fun c ->
       with_files "julius" "Caesar III" [ "C3.eng" ] c;
+      (* Installed from a package file, as the repository has none. *)
       add_to_catalogue c
         ( "augustus",
-          [ "title\tAugustus"; "data\tCaesar III"; "data-check\tC3.eng" ] );
-      (* Installed from a package file, as the repository has none. *)
-      write (at c "programs/augustus") "";
+          {|[game]
+title = "Augustus"
+description = "A city again."
+|},
+          {|[data]
+name = "Caesar III"
+check = "C3.eng"
+|} );
       has [ "augustus" ] c)
     (fun t c ->
       open_page t "Augustus";
@@ -874,18 +922,18 @@ let asks_for_files =
       did t c [ "reveal Caesar III" ])
 
 let sold =
-  test "a game that GOG sells has a link to its page there" (fun t c ->
+  test "a game that a shop sells has a link to its page there" (fun t c ->
       open_page t "Xonotic";
-      hides t "Buy on GOG";
+      hides t "Buy the game";
       Headless.select t "All games (3)";
       open_page t "Caesar III";
       shows t "Shop";
-      shows t "Buy on GOG";
+      shows t "Buy the game";
       Headless.key t Enter;
       did t c [ "open https://gog.example.org/caesar_3" ];
       c.fails <- Some "no browser";
       Headless.key t Enter;
-      shows t "Games could not open Caesar III's page on GOG";
+      shows t "Games could not open the page that sells Caesar III";
       shows t "no browser")
 
 let files_cut_short =
@@ -1042,7 +1090,10 @@ let repository_moved =
         (fun url ->
           from := url :: !from;
           Eio.Promise.await fetched;
-          add_to_catalogue c ("chess", [ "title\tChess" ]));
+          add_to_catalogue c
+            ( "chess",
+              "[game]\ntitle = \"Chess\"\ndescription = \"A board.\"\n",
+              "" ));
       c.sente <- Some (("chess" :: emulators) @ pc_games);
       c.sente_at <- "https://moved.example.org/arm64";
       c.changes <- 1;

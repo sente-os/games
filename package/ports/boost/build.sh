@@ -1,6 +1,6 @@
 #!/bin/bash
 NAME=boost VERSION=1.90.0 REVISION=4
-SUMMARY="Boost, to build Games' native games with"
+SUMMARY="C++ libraries, to build Games' native games with"
 DESCRIPTION="C++ libraries: a game that uses them carries them in its own \
 folder, and needs nothing of this package to run."
 LICENSE="Boost v1.0" COPYRIGHT="1998-2025 Boost contributors"

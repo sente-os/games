@@ -12,10 +12,9 @@ type file = {
       (** How long it is, when the archive holds it deflated. *)
 }
 
-val file_of_string : string -> file option
-(** As a game's [info] writes one, with spaces between:
-    [path url offset size digest], and then [inflated] if it is. A path that
-    leaves the folder is none. *)
+val file_shape : file Wiretype.t
+(** As a game's run file has one, a table of these members. A path that leaves
+    the folder is a problem, as is an offset below 0 or a size of none. *)
 
 val total : file list -> int
 (** The bytes fetched for them all. *)

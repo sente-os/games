@@ -1,6 +1,6 @@
 #!/bin/bash
 NAME=dhewm3 VERSION=1.5.5 REVISION=1
-SUMMARY="dhewm3, an engine for Doom 3"
+SUMMARY="An engine for Doom 3"
 DESCRIPTION="Plays Doom 3 and its expansion, Resurrection of Evil, from the \
 files of an installed copy: in a window or full screen. A game of Games', which \
 starts it with the files it copied into its own folder."
@@ -55,4 +55,5 @@ cp openal/COPYING "$GAME/LICENSE.OpenAL"
 add_resources "$APP" dhewm3.rdef Icon.rdef
 
 # Haiku has OpenGL in a package; air/OS in the system itself.
+games_run
 if [ "$ARCH" = x86_64 ]; then create_package games lib:libgl; else create_package games; fi
