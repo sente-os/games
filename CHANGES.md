@@ -19,6 +19,8 @@
 - Screenshots on a game's page grow and shrink with the window and fill the
   width they are given, where they kept one size and left a gap beside them.
   Each appears in its place, and moves none of the others.
+- A game's details stand as far from its description as a package's do in
+  Bento, and no empty line parts the description from the screenshots.
 
 ## 0.6.2 (2026-12-21)
 

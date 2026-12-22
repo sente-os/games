@@ -147,7 +147,7 @@ let game ~folder ~programs package =
                    ~some:(fun (y, m, d) ->
                      Printf.sprintf "%04d-%02d-%02d" y m d)
                    p.released);
-           description = text (fun p -> p.description);
+           description = String.trim (text (fun p -> p.description));
          }
           : Game.t)
 

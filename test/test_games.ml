@@ -368,7 +368,8 @@ let catalogue () =
      screenshots = [\"screenshot-1.jpg\", \"missing.jpg\"]\n\
      description = \"\"\"\n\
      A city.\n\
-     Rome.\"\"\"\n";
+     Rome.\n\
+     \"\"\"\n";
   List.iter
     (fun name -> write (Filename.concat dir ("julius/" ^ name)) "")
     [ "cover.jpg"; "logo.png"; "screenshot-1.jpg" ];

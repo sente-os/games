@@ -1308,7 +1308,7 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
         <Label truncate=true>(state ())</Label>
         <Glue />
       </Row>
-      <Row>
+      <Wrap spacing=(Ems 2.5)>
         <Column>
           <Paragraph>
             (field (fun g ->
@@ -1382,7 +1382,7 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
           </Show>
           <Glue />
         </Column>
-      </Row>
+      </Wrap>
     </Column>
   </Scroll>
 
