@@ -2,30 +2,31 @@
 
 **A game library and launcher for [Haiku](https://www.haiku-os.org).**
 
-Games keeps Mega Drive, Master System, Game Gear, NES and Nintendo 64 games
-together with PC games, in one library. Each game has a page of its own, with
-its cover, description and screenshots. Console games play from the keyboard or
-a gamepad, with every button yours to set, and a missing emulator installs from
-the game's page. PC games install from theirs, some with the files of your own
-copy.
+Games puts your console and PC games on one shelf. Mega Drive, Master System,
+Game Gear, NES and Nintendo 64 games stand beside PC classics, each with its
+cover and screenshots. Play console games with the keyboard or a gamepad, every
+button set the way you like. If one needs an emulator, you can install it from
+the game's page.
 
 [![ci](https://img.shields.io/github/actions/workflow/status/sente-os/games/ci.yml?branch=main&label=ci)](https://github.com/sente-os/games/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/sente-os/games?label=release)](https://github.com/sente-os/games/releases)
 [![licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 ![For Haiku](https://img.shields.io/badge/for-Haiku-f2cb5c)
 
-<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/games/screenshot-1.png" width="820" alt="Every game in Games, as boxes on a shelf"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/games/screenshot-1.png" width="820" alt="The library in Games, its console and PC games as boxes on a shelf"></p>
 
 ## Features
 
-- **Consoles**: Mega Drive, Master System, Game Gear, NES and Nintendo 64.
-- **PC games**: each installed from its page, some with the files or the installer of your own copy.
-- **A page for each game**: its cover, what it is about, and its screenshots.
-- **Keyboard or gamepad**: every button of a console's pad yours to set.
+- **Free games to start with**: OpenTTD and Solitaire are ready to play once installed, and Xonotic downloads the rest of itself the first time.
+- **The classics you own**: bring your copy of Half-Life, Diablo II, Heroes of Might and Magic III or Commandos, and play it on Haiku.
+- **Straight from the installer**: give Games the installer you downloaded from GOG, and it takes the game's files out for you.
+- **A controller that fits**: see the console's own pad on screen, and choose a key or a gamepad button for each of its buttons.
 
-<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/games/screenshot-4.png" width="820" alt="Commandos: Behind Enemy Lines' page in Games"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/games/screenshot-4.png" width="820" alt="The page of Commandos: Behind Enemy Lines in Games, with its story and screenshots"></p>
 
-<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/games/screenshot-6.png" width="820" alt="A Mega Drive pad, and the key for each of its buttons"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/games/screenshot-5.png" width="820" alt="Commandos: Behind Enemy Lines, being played"></p>
+
+<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/games/screenshot-6.png" width="820" alt="A Mega Drive pad in Games, and the key for each of its buttons"></p>
 
 ## Install
 
@@ -43,9 +44,8 @@ pkgman add-repo https://pkg.getsente.io/airos/arm64
 pkgman install games
 ```
 
-A game whose emulator is missing has Install where Play would be, and Games'
-settings list every emulator. Games adds Sente's repository for these the first time it
-runs; Repositories…, in its Games menu, turns it off and on.
+The first time it runs, Games adds Sente's repository, where its emulators and PC
+games come from. You can turn it off in Repositories…, in the Games menu.
 
 ## Contributing
 
