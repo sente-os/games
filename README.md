@@ -14,7 +14,7 @@ copy.
 [![licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 ![For Haiku](https://img.shields.io/badge/for-Haiku-f2cb5c)
 
-<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/games/screenshot-2.png" width="820" alt="The PC games in Games, as boxes on a shelf"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/games/screenshot-1.png" width="820" alt="Every game in Games, as boxes on a shelf"></p>
 
 ## Features
 
@@ -23,7 +23,7 @@ copy.
 - **A page for each game**: its cover, what it is about, and its screenshots.
 - **Keyboard or gamepad**: every button of a console's pad yours to set.
 
-<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/games/screenshot-3.png" width="820" alt="OpenTTD's page in Games"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/games/screenshot-4.png" width="820" alt="Commandos: Behind Enemy Lines' page in Games"></p>
 
 <p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/games/screenshot-6.png" width="820" alt="A Mega Drive pad, and the key for each of its buttons"></p>
 
