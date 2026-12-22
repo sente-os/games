@@ -92,5 +92,3 @@ package/      its package's build and icons; src/, the player
   `application/x-vnd.sente-game`. BFS indexes no time attribute, so
   `Game:Played` is an int64.
 - It was Cartridge: `games/cartridge.ml` takes over what that kept.
-- The program follows Haiku's Human Interface Guidelines, through guitype's
-  components.
