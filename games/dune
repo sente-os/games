@@ -9,4 +9,7 @@
   ptime
   spindle-client
   spindle-http
-  unix))
+  unix
+  wiretype)
+ (preprocess
+  (pps ppx_wiretype)))

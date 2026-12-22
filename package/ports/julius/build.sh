@@ -1,6 +1,6 @@
 #!/bin/bash
 NAME=julius VERSION=1.8.0 REVISION=9
-SUMMARY="Julius, an open engine for Caesar III"
+SUMMARY="An open engine for Caesar III"
 DESCRIPTION="Plays Caesar III, the city-building game of ancient Rome, from the \
 files of an installed copy: in a window or full screen, at any resolution. A game \
 of Games', which starts it with the files it copied into its own folder."
@@ -45,4 +45,5 @@ add_resources "$APP" Julius.rdef Icon.rdef
 
 add_license LICENSE.txt
 # Haiku has OpenGL in a package; air/OS in the system itself.
+games_run
 if [ "$ARCH" = x86_64 ]; then create_package games lib:libgl; else create_package games; fi

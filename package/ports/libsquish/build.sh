@@ -1,6 +1,6 @@
 #!/bin/bash
 NAME=libsquish VERSION=1.15 REVISION=4
-SUMMARY="libsquish, to build Games' native games with"
+SUMMARY="A texture compression library, to build Games' native games with"
 DESCRIPTION="Packs their textures, static: each game is linked with \
 it, and needs nothing of this package to run."
 LICENSE="MIT" COPYRIGHT="2006 Simon Brown, 2012-2015 libsquish contributors"

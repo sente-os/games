@@ -1,0 +1,4 @@
+program = "openttd/OpenTTD"
+signature = "application/x-vnd.OpenTTD"
+window = ["--windowed"]
+full-screen = ["--fullscreen"]

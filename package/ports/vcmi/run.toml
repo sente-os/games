@@ -1,0 +1,8 @@
+program = "vcmi/vcmiclient"
+signature = "application/x-vnd.vcmi-client"
+window = ["--windowed"]
+full-screen = ["--fullscreen"]
+
+[data]
+name = "Heroes III"
+check = "Heroes3.exe"

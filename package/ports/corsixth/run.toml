@@ -1,0 +1,8 @@
+program = "corsixth/CorsixTH"
+signature = "application/x-vnd.CorsixTH"
+window = ["--windowed"]
+full-screen = ["--fullscreen"]
+
+[data]
+name = "Theme Hospital"
+check = "QDATA"

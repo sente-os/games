@@ -3,8 +3,17 @@
  (modules test_games)
  (deps
   ../package/src/Systems.cpp
-  (glob_files ../package/src/data/consoles/*.png))
- (libraries games guitype guitype.haiku eio_main alcotest unix ptime))
+  (glob_files ../package/src/data/consoles/*.png)
+  (glob_files_rec ../package/ports/run.toml))
+ (libraries
+  games
+  guitype
+  guitype.haiku
+  eio_main
+  alcotest
+  unix
+  ptime
+  wiretype))
 
 (test
  (name test_views)

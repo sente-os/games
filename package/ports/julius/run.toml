@@ -1,0 +1,8 @@
+program = "julius/Julius"
+signature = "application/x-vnd.bvschaik-julius"
+window = ["--windowed"]
+full-screen = ["--fullscreen"]
+
+[data]
+name = "Caesar III"
+check = "c3.eng"

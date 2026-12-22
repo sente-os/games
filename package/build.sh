@@ -4,9 +4,8 @@ SUMMARY="A game library and launcher"
 DESCRIPTION="Browse and play console and PC games from one library. See \
 their covers, descriptions and screenshots, set up the keyboard or a \
 gamepad, and install the emulators you need."
-CATEGORIES="games"
 LICENSE="MIT;MPL v2.0" COPYRIGHT="2026 Sente"
-HOMEPAGE="https://getsente.io"
+HOMEPAGE="https://github.com/sente-os/games https://getsente.io"
 . "$(dirname "$0")/../lib.sh"
 
 # Run from sente-os/packages, which has lib.sh: this folder is its

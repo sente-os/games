@@ -1,6 +1,6 @@
 #!/bin/bash
 NAME=sdl2_ttf VERSION=2.24.0 REVISION=4
-SUMMARY="SDL_ttf 2, to build Games' native games with"
+SUMMARY="TrueType fonts for SDL 2, to build Games' native games with"
 DESCRIPTION="Draws their text, static: each game is linked with \
 it, and needs nothing of this package to run."
 LICENSE="Zlib" COPYRIGHT="1997-2025 Sam Lantinga"

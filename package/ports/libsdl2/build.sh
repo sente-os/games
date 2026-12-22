@@ -1,6 +1,6 @@
 #!/bin/bash
 NAME=libsdl2 VERSION=2.32.10 REVISION=11
-SUMMARY="SDL 2, to build Games' native games with"
+SUMMARY="A multimedia library, version 2, to build Games' native games with"
 DESCRIPTION="The library their screen, sound and controls go through, static: \
 each game is linked with it, and needs nothing of this package to run."
 LICENSE="Zlib" COPYRIGHT="1997-2025 Sam Lantinga"

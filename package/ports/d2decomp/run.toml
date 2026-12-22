@@ -1,0 +1,9 @@
+program = "d2decomp/D2Decomp"
+signature = "application/x-vnd.D2Decomp"
+window = ["--windowed"]
+full-screen = ["--fullscreen"]
+
+[data]
+name = "Diablo II"
+check = "d2exp.mpq"
+help = "Blizzard's installer runs on Windows or an older Mac: install Diablo II and then Lord of Destruction there, copy the game's folder, Diablo II, to this computer, and choose it."

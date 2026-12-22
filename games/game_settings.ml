@@ -21,8 +21,9 @@ let set t g = function
 
 let options (g : Game.t) display =
   match (g.kind, display) with
-  | Native n, Window -> n.window
-  | Native n, Full_screen -> n.full_screen
+  | Native { run = Some r; _ }, Window -> r.window
+  | Native { run = Some r; _ }, Full_screen -> r.full_screen
+  | Native { run = None; _ }, (Window | Full_screen) -> []
   | Console _, Window -> []
   | Console _, Full_screen -> [ "--full-screen" ]
 

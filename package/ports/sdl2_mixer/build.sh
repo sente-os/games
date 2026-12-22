@@ -1,6 +1,6 @@
 #!/bin/bash
 NAME=sdl2_mixer VERSION=2.8.2 REVISION=5
-SUMMARY="SDL_mixer 2, to build Games' native games with"
+SUMMARY="Sound mixing for SDL 2, to build Games' native games with"
 DESCRIPTION="Plays their sounds and music, static: each game is linked with \
 it, and needs nothing of this package to run."
 LICENSE="Zlib" COPYRIGHT="1997-2025 Sam Lantinga"

@@ -1,0 +1,8 @@
+program = "xash3d/xash3d"
+signature = "application/x-vnd.FWGS-Xash3D"
+window = ["-windowed"]
+full-screen = ["-fullscreen"]
+
+[data]
+name = "Half-Life"
+check = "valve"

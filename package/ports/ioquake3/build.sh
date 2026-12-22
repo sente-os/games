@@ -1,6 +1,6 @@
 #!/bin/bash
 NAME=ioquake3 VERSION=1.36_20261104 REVISION=4
-SUMMARY="ioquake3, an engine for Quake III Arena"
+SUMMARY="An engine for Quake III Arena"
 DESCRIPTION="Plays Quake III Arena and Team Arena, the arena shooters, from the \
 files of an installed copy: in a window or full screen, alone against bots or \
 over the network. A game of Games', which starts it with the files it copied \
@@ -46,4 +46,5 @@ cp -R build/Release/{ioquake3,baseq3,missionpack} "$GAME/"
 add_resources "$APP" ioquake3.rdef Icon.rdef
 
 # Haiku has OpenGL in a package; air/OS in the system itself.
+games_run
 if [ "$ARCH" = x86_64 ]; then create_package games lib:libgl; else create_package games; fi

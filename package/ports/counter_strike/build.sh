@@ -1,6 +1,6 @@
 #!/bin/bash
 NAME=counter_strike VERSION=20261207 REVISION=10
-SUMMARY="Counter-Strike, on Xash3D FWGS"
+SUMMARY="The team shooter, played on Xash3D FWGS"
 DESCRIPTION="Plays Counter-Strike, the team shooter, from the files of an \
 installed copy of Half-Life: its rules, weapons and HUD, as FWGS's cs16-client \
 rebuilds it for every processor, with bots to play against offline. A game of \
@@ -35,4 +35,5 @@ cp "$GAMES/xash3d" "$STAGE$GAMES/xash3d-cstrike"
 add_resources "$STAGE$GAMES/xash3d-cstrike" counter_strike.rdef Icon.rdef
 
 add_license LICENSE
+games_run
 create_package games xash3d

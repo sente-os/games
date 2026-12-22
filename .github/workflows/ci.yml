@@ -1,5 +1,5 @@
 # Checks Games, and builds it, when Games changed: an engine's change is
-# checked by ports.yml alone.
+# checked by ports.yml alone, and one to documents alone by nothing.
 name: Check a change
 
 on:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  changed:
+  changes:
     runs-on: ubuntu-24.04
     outputs:
       games: ${{ steps.changed.outputs.games }}
@@ -25,15 +25,13 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           files=$(git diff --name-only "$BASE...HEAD")
-          if grep -qvE '^(package/ports/|\.github/workflows/(release-)?ports?\.yml$)' <<< "$files"
+          if grep -qvE '^(package/ports/|\.github/workflows/(release-)?ports?\.yml$|LICENSE$)|(^|/)[^/]*\.md$' <<< "$files"
           then games=true; else games=false; fi
           echo "games=$games" >> "$GITHUB_OUTPUT"
 
-  # GitHub requires test, and takes one skipped as passed, so it is skipped
-  # only when Games is known not to have changed.
   test:
-    needs: changed
-    if: ${{ !cancelled() && needs.changed.outputs.games != 'false' }}
+    needs: changes
+    if: needs.changes.outputs.games == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -51,8 +49,19 @@ jobs:
       - run: make test OPAM="opam exec --"
 
   haiku:
-    needs: changed
-    if: ${{ !cancelled() && needs.changed.outputs.games != 'false' }}
+    needs: changes
+    if: needs.changes.outputs.games == 'true'
     uses: sente-os/packages/.github/workflows/build.yml@main
     with:
       app: games
+
+  # The one check GitHub requires: it passes when every job above passed or
+  # was skipped, as all are for a change to an engine or documents alone.
+  check:
+    if: always()
+    needs: [changes, test, haiku]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

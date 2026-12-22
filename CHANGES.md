@@ -1,5 +1,19 @@
 # Changes
 
+## Unreleased
+
+### New
+
+- A PC game that is installed plays with no repository enabled: what starts it
+  comes with its package.
+- The details of a PC game that any shop sells, not GOG alone, have a link to
+  buy it there, Buy the game.
+
+### Changed
+
+- A PC game's page says Engine version where it is played on an engine of
+  another name, as Commandos is on Lovat, and Version where it is not.
+
 ## 0.6.2 (2026-12-21)
 
 A game's page shows its version, and where to buy it.

@@ -1,0 +1,8 @@
+program = "xash3d/xash3d-cstrike"
+signature = "application/x-vnd.FWGS-Xash3D-cstrike"
+window = ["-windowed"]
+full-screen = ["-fullscreen"]
+
+[data]
+name = "Half-Life"
+check = "cstrike"

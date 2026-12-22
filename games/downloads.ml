@@ -1,11 +1,4 @@
-type file = {
-  path : string;
-  url : string;
-  offset : int;
-  size : int;
-  digest : string;
-  inflated : int option;
-}
+module J = Wiretype
 
 let within_folder path =
   Filename.is_relative path
@@ -14,20 +7,24 @@ let within_folder path =
           (fun part -> List.mem part [ ""; "."; ".." ])
           (String.split_on_char '/' path))
 
-let file_of_string text =
-  let made path url offset size digest inflated =
-    match (int_of_string_opt offset, int_of_string_opt size) with
-    | Some offset, Some size when offset >= 0 && size > 0 && within_folder path
-      ->
-        Some { path; url; offset; size; digest; inflated }
-    | (Some _ | None), (Some _ | None) -> None
-  in
-  match String.split_on_char ' ' text with
-  | [ path; url; offset; size; digest ] -> made path url offset size digest None
-  | [ path; url; offset; size; digest; inflated ] ->
-      Option.bind (int_of_string_opt inflated) (fun inflated ->
-          made path url offset size digest (Some inflated))
-  | _ -> None
+(* A path is checked before anything is written there: a run file is another
+   package's, and a path out of the folder would write anywhere. *)
+let path_shape =
+  J.kind ~kind:"path"
+    ~parse:(fun path ->
+      if within_folder path then Ok path
+      else Error "This must be a path in the game's folder.")
+    ~print:Fun.id J.string
+
+type file = {
+  path : string; [@with path_shape]
+  url : string;
+  offset : int; [@min 0]
+  size : int; [@min 1]
+  digest : string;
+  inflated : int option;
+}
+[@@deriving wiretype]
 
 let total files = List.fold_left (fun sum f -> sum + f.size) 0 files
 

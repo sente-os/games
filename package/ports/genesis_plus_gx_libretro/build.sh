@@ -1,6 +1,6 @@
 #!/bin/bash
 NAME=genesis_plus_gx_libretro VERSION=1.7.4_20261125 REVISION=3
-SUMMARY="Genesis Plus GX, the Sega 8 and 16-bit emulator, as a libretro core"
+SUMMARY="A Sega 8 and 16-bit emulator, as a libretro core"
 DESCRIPTION="Emulates the Mega Drive (Genesis), Mega CD, Master System, Game Gear \
 and SG-1000, for a libretro frontend such as Games. Its licence forbids \
 selling it or using it in a commercial product or activity."
