@@ -85,7 +85,9 @@ package/      its package's build and icons; src/, the player
   installer, as GOG gives one: `games/installer.ml` unpacks it with
   `innoextract`, a port of ours that Games installs with the first, and runs
   nothing of it. A game whose shop gives no installer, as Steam gives none,
-  says in its page's `data-help` how to come by its folder.
+  says in its page's `data-help` how to come by its folder. One that GOG sells
+  has its page there as `gog`, without a language, which GOG chooses: a link in
+  the game's details, as Bento's to donate is, never a button or a prompt.
 - Each ROM carries `Game:` attributes and the type
   `application/x-vnd.sente-game`. BFS indexes no time attribute, so
   `Game:Played` is an int64.

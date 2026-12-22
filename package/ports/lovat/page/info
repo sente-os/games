@@ -3,6 +3,7 @@ program	games/lovat/Lovat
 signature	application/x-vnd.sente-lovat
 data	Commandos Behind Enemy Lines
 data-check	WARGAME.DIR
+gog	https://www.gog.com/game/commandos_ammo_pack
 window	--windowed
 full-screen	--fullscreen
 title	Commandos: Behind Enemy Lines

@@ -3,6 +3,7 @@ program	games/corsixth/CorsixTH
 signature	application/x-vnd.CorsixTH
 data	Theme Hospital
 data-check	QDATA
+gog	https://www.gog.com/game/theme_hospital
 window	--windowed
 full-screen	--fullscreen
 title	Theme Hospital

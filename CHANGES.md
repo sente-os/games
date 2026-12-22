@@ -1,5 +1,24 @@
 # Changes
 
+## 0.6.2 (2026-12-21)
+
+A game's page shows its version, and where to buy it.
+
+### New
+
+- A game's page shows its version, its engine's where the game's files are your
+  own, or its emulator's.
+- The window's foot says when the list of games is being updated.
+- The details of a PC game that GOG sells have a link to buy it there.
+
+### Fixed
+
+- Games comes to the front when a game is opened in it while it runs: it stayed
+  behind the program it was opened from.
+- The list of games and their covers are fetched when Sente's repository changes
+  address while Games is open: they stayed the old ones until it was reopened.
+- About shows the version that is installed: it showed the one before.
+
 ## 0.6.1 (2026-12-21)
 
 Text sits where it should, and a system with no folder for settings is told of.

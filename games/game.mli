@@ -12,6 +12,7 @@ type native = {
   data_help : string option;
       (** How to come by them, in a sentence or two, where its shop gives no
           installer, as Steam gives none. *)
+  gog : string option;  (** Its page on GOG, where GOG sells it. *)
   downloads : Downloads.file list;
       (** Its files, where its makers give them to anyone: fetched into [data]'s
           folder, rather than asked for. *)

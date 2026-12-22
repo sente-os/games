@@ -13,6 +13,7 @@ module G = Games
 module Banner = Views.Banner
 module Covers = Views.Covers
 module Gallery = Views.Gallery
+module Link = Views.Link
 
 let game_type = "application/x-vnd.sente-game"
 
@@ -179,6 +180,10 @@ type model = {
   set_fetching : fetching option R.setter;
   fetched : int R.accessor;  (** Counts the pictures fetched, to show them. *)
   set_fetched : int R.setter;
+  updating : bool R.accessor;
+      (** What Sente's repository has is being fetched: until it is, the games
+          shown are those it had the last time. *)
+  set_updating : bool R.setter;
   game_settings : G.Game_settings.t R.accessor;
   set_game_settings : G.Game_settings.t R.setter;
 }
@@ -195,6 +200,14 @@ let save m =
 
 let installed m (n : G.Game.native) =
   List.exists (String.equal n.package) (R.get m.active)
+
+(* The version of a package installed, or else the one that can be. *)
+let version m name =
+  Option.fold ~none:""
+    ~some:(fun (p : Package_kit.package) -> p.version)
+    (List.find_opt
+       (fun (p : Package_kit.package) -> String.equal p.name name)
+       (R.get m.packages))
 
 let display m g = G.Game_settings.display (R.get m.game_settings) g
 
@@ -379,6 +392,9 @@ let fetch m =
       match R.get m.repository with
       | G.Repository.Disabled -> ()
       | Enabled _ -> (
+          R.set m.set_updating true;
+          Fun.protect ~finally:(fun () -> R.set m.set_updating false)
+          @@ fun () ->
           match
             m.computer.web.catalogue ~url
               ~cache:(catalogue_folder m.folders ~url:None)
@@ -549,11 +565,12 @@ let going_on ?(window = Library) m : Views.Foot.going_on option =
             { doing = "Downloading " ^ title; part = Some part }
         | Applying -> { doing = "Installing " ^ title; part = Some 1. })
   | None, Working doing -> Some { doing; part = None }
-  | None, Idle ->
-      Option.map
-        (fun (f : fetching) : Views.Foot.going_on ->
-          { doing = f.doing; part = f.part })
-        fetching
+  | None, Idle -> (
+      match (fetching, window) with
+      | Some f, _ -> Some { doing = f.doing; part = f.part }
+      | None, Library when R.get m.updating ->
+          Some { doing = "Updating the list of games"; part = None }
+      | None, (Library | Settings) -> None)
 
 let install ?from m ~package ~title =
   App.fork (fun () ->
@@ -912,6 +929,15 @@ let play m (g : G.Game.t) =
       one_at_a_time m g (fun () -> ask_for_files m g n ~data ~check)
   | Native n -> launch m g n
 
+let buy m (g : G.Game.t) url =
+  match m.computer.programs.open_url url with
+  | Ok () -> ()
+  | Error e ->
+      Dialog.tell ~kind:Stop
+        (Printf.sprintf "Games could not open %s's page on GOG: %s"
+           (G.Game.title g)
+           (Program.error_to_string e))
+
 (* Where a game's files are shown in Tracker: a native game's own files, or
    its program; a console game's file. *)
 let show_in_tracker m (g : G.Game.t) =
@@ -1162,6 +1188,11 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
     | Some { kind = Console _; _ } -> true
     | None -> false
   in
+  let sold () =
+    match R.get game with
+    | Some ({ kind = Native { gog = Some url; _ }; _ } as g) -> Some (g, url)
+    | Some { kind = Native _ | Console _; _ } | None -> None
+  in
   let state () =
     match (native (), R.get game) with
     | _, _ when busy () -> ""
@@ -1185,6 +1216,18 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
           | Some (String _ | Int64 _ | Time _) | None -> 0
         in
         G.Played.text ~date:Locale.date ~last ~minutes
+  in
+  (* What plays it, and its version: a game that needs its player's own files is
+     an engine, whose version is not the game's. *)
+  let plays_it () =
+    match (native (), console ()) with
+    | Some { data = Some _; package; _ }, _ ->
+        ("Engine version", version m package)
+    | Some { data = None; package; _ }, _ -> ("Version", version m package)
+    | None, Some { emulator; _ } ->
+        ( "Emulator",
+          String.trim (emulator.name ^ " " ^ version m emulator.package) )
+    | None, None -> ("Version", "")
   in
   (* A native game that names no options for full screen plays as its
      program does. *)
@@ -1267,6 +1310,9 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
                  ~some:(fun (c : G.Console.t) -> c.name)
                  (console ()))
             </Details.Item>
+            <Details.Item name=(fst (plays_it ()))>
+              (snd (plays_it ()))
+            </Details.Item>
             <Details.Item name="Developer">
               (field (fun g -> g.developer))
             </Details.Item>
@@ -1279,6 +1325,23 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
             <Details.Item name="Genre">
               (field (fun g -> genre g.genre))
             </Details.Item>
+            (* The glue takes the room there is, as the other values do. *)
+            <Details.Control
+              name=(if Option.is_some (sold ()) then "Shop" else "")>
+              <Show when_=(Option.is_some (sold ()))>
+                (fun () ->
+                  <Row>
+                    <Link
+                      text="Buy on GOG"
+                      on_click=(fun () ->
+                                   Option.iter
+                                     (fun (g, url) -> buy m g url)
+                                     (sold ()))
+                    />
+                    <Glue />
+                  </Row>)
+              </Show>
+            </Details.Control>
           </Details>
           <Show when_=(can_choose ())>
             (fun () ->
@@ -1914,6 +1977,7 @@ let make (computer : Computer.t) ~program ~library:{ games; moved } () =
   let changing, set_changing = R.create_signal None in
   let fetching, set_fetching = R.create_signal None in
   let fetched, set_fetched = R.create_signal 0 in
+  let updating, set_updating = R.create_signal false in
   let game_settings, set_game_settings =
     R.create_signal
       (match Haiku.Message.read (game_settings_file f) with
@@ -1949,6 +2013,8 @@ let make (computer : Computer.t) ~program ~library:{ games; moved } () =
       set_fetching;
       fetched;
       set_fetched;
+      updating;
+      set_updating;
       game_settings;
       set_game_settings;
     }
@@ -2016,7 +2082,14 @@ let make (computer : Computer.t) ~program ~library:{ games; moved } () =
                  (fun (name, time) (name', time') ->
                    String.equal name name' && Float.equal time time')
                  changed changed_now)
-        then reload m;
+        then begin
+          let sente () = sente_url m (R.get m.repositories) in
+          let before = sente () in
+          reload m;
+          (* At another address it has another catalogue. *)
+          if not (Option.equal String.equal before (sente ())) then
+            App.fork (fun () -> fetch m)
+        end;
         look now
       in
       look (on_disk ()));

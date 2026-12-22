@@ -47,6 +47,7 @@ type programs = {
     Guitype.Message.t ->
     (unit, Program.delivery) result;
   player : name:string -> signature:string -> (string, Haiku.error) result;
+  open_url : string -> (unit, Program.error) result;
 }
 
 type files = {
@@ -182,6 +183,7 @@ let this ~fs ~mono_clock ~web (folders : folders) =
         player =
           G.Player.copy ~player:(player folders)
             ~folder:(Filename.concat folders.cache "Players");
+        open_url = Program.open_url;
       };
     files = { trash = Files.trash; reveal = Files.reveal; set_cover };
     notify;
