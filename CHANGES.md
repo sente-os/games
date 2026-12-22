@@ -1,6 +1,8 @@
 # Changes
 
-## Unreleased
+## 0.6.3 (2026-12-22)
+
+PC games play with no repository, and screenshots fill a game's page.
 
 ### New
 

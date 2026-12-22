@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=mupen64plus_next_libretro VERSION=20261124 REVISION=1
+NAME=mupen64plus_next_libretro VERSION=20261124 REVISION=2
 SUMMARY="A Nintendo 64 emulator, as a libretro core"
 DESCRIPTION="Emulates the Nintendo 64 for a libretro frontend such as Games, \
 its pictures drawn with OpenGL by a graphics chip, or by the processor."

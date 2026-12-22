@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=xash3d VERSION=0.21_20261206 REVISION=12
+NAME=xash3d VERSION=0.21_20261206 REVISION=13
 SUMMARY="An open engine for Half-Life"
 DESCRIPTION="Plays Half-Life and the games made on its engine from the files \
 of an installed copy, drawn with OpenGL on the GPU where there is one, and by \

@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=half_life VERSION=20261121 REVISION=5
+NAME=half_life VERSION=20261121 REVISION=6
 SUMMARY="The science-fiction shooter, played on Xash3D FWGS"
 DESCRIPTION="Plays Half-Life, the shooter, from the files of an installed copy: \
 its rules, monsters and weapons, from Valve's SDK as FWGS keeps it for every \

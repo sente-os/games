@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=dhewm3 VERSION=1.5.5 REVISION=1
+NAME=dhewm3 VERSION=1.5.5 REVISION=2
 SUMMARY="An engine for Doom 3"
 DESCRIPTION="Plays Doom 3 and its expansion, Resurrection of Evil, from the \
 files of an installed copy: in a window or full screen. A game of Games', which \

@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=vcmi VERSION=1.7.5 REVISION=11
+NAME=vcmi VERSION=1.7.5 REVISION=12
 SUMMARY="An open engine for Heroes of Might and Magic III"
 DESCRIPTION="Plays Heroes of Might and Magic III, with its expansions, from the \
 files of an installed copy: in a window or full screen, at any resolution. A \
