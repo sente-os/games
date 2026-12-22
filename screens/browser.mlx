@@ -12,7 +12,6 @@ module R = Reactive
 module G = Games
 module Banner = Views.Banner
 module Covers = Views.Covers
-module Gallery = Views.Gallery
 module Link = Views.Link
 
 let game_type = "application/x-vnd.sente-game"
@@ -1263,7 +1262,10 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
   let screenshots () =
     match native () with
     | Some n -> n.screenshots
-    | None -> List.filter_map console_picture [ G.Thumbnail.Title; Snap ]
+    | None ->
+        List.filter_map
+          (fun kind -> Option.map Option.some (console_picture kind))
+          [ G.Thumbnail.Title; Snap ]
   in
   <Scroll border=false>
     <Banner

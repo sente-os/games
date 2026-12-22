@@ -132,7 +132,7 @@ let game ~folder ~programs package =
                  screenshots =
                    Option.fold ~none:[]
                      ~some:(fun (p : page) ->
-                       List.filter_map (fun s -> picture (Some s)) p.screenshots)
+                       List.map (fun s -> picture (Some s)) p.screenshots)
                      page;
                  run;
                };

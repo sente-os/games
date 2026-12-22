@@ -14,6 +14,12 @@
 - A PC game's page says Engine version where it is played on an engine of
   another name, as Commandos is on Lovat, and Version where it is not.
 
+### Fixed
+
+- Screenshots on a game's page grow and shrink with the window and fill the
+  width they are given, where they kept one size and left a gap beside them.
+  Each appears in its place, and moves none of the others.
+
 ## 0.6.2 (2026-12-21)
 
 A game's page shows its version, and where to buy it.
