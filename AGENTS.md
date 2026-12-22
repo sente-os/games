@@ -43,22 +43,13 @@ package/      its package's build and icons; src/, the player
   the player's `package/src/Systems.cpp`, and its emulator in
   `games/emulator.ml`: a libretro core whose recipe is in `package/ports/`,
   released alone by *Release a port*; Games' own release builds none.
-- Games requires no emulator and no game. It lists every native game Sente's
-  repository has, installed or not, each with a page that installs or
-  uninstalls it, and every emulator in its settings, each with Install or
-  Uninstall and the controllers of the consoles it plays. Every console is in
-  the library's sidebar, its emulator installed or not, unless the person
-  hides it in the settings, which leaves its games under All games; a game
-  added brings its emulator. Games plays what is installed, however it came:
-  from the repository, a package file or by hand. It looks again every few seconds,
-  as Haiku tells a program nothing of a package installed or a repository
-  changed elsewhere.
-- What is not installed comes from Sente's repository alone. Games' package
-  carries its address for the system it was built on (`data/Games/repository`),
-  and Games adds the repository the first time it runs without it, unless the
-  person disabled it; Repositories…, in the Games menu, enables, disables,
-  adds and deletes repositories as Bento's does. While Sente's is disabled,
-  what is not installed stays listed and cannot be installed.
+- Games requires no emulator and no game: what it lists and offers, and
+  how, is its PRD's, `prd/games.md` in Sente's workbench. It looks again
+  every few seconds, as Haiku tells a program nothing of a package installed
+  or a repository changed elsewhere.
+- What is not installed comes from Sente's repository alone, whose address
+  for the system Games was built on is in its package's
+  `data/Games/repository`.
 - Games is the one place for games and keeps their files in its own folders,
   in `~/config/non-packaged/data/Games`: ROMs and the original games' files in
   `Games/`, saves and states in `saves/`.
