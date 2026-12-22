@@ -1,5 +1,5 @@
-# Checks Games, and builds it, when Games changed: an engine's change is
-# checked by ports.yml alone, and one to documents alone by nothing.
+# Checks Games, and builds it, when Games changed, and builds each engine a
+# pull request changes; a change to documents alone checks nothing.
 name: Check a change
 
 on:
@@ -10,11 +10,17 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request stops the run it makes old.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   changes:
     runs-on: ubuntu-24.04
     outputs:
       games: ${{ steps.changed.outputs.games }}
+      ports: ${{ steps.changed.outputs.ports }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,9 +31,14 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           files=$(git diff --name-only "$BASE...HEAD")
-          if grep -qvE '^(package/ports/|\.github/workflows/(release-)?ports?\.yml$|LICENSE$)|(^|/)[^/]*\.md$' <<< "$files"
+          if grep -qvE '^(package/ports/|\.github/workflows/release-port\.yml$|LICENSE$)|(^|/)[^/]*\.md$' <<< "$files"
           then games=true; else games=false; fi
           echo "games=$games" >> "$GITHUB_OUTPUT"
+          # Each engine whose recipe changed, and is still here.
+          ports=$(grep '^package/ports/' <<< "$files" | grep -vE '(^|/)[^/]*\.md$' | cut -d/ -f3 | sort -u \
+            | while read -r port; do [ ! -d "package/ports/$port" ] || echo "$port"; done \
+            | jq -Rnc '[inputs]')
+          echo "ports=$ports" >> "$GITHUB_OUTPUT"
 
   test:
     needs: changes
@@ -55,11 +66,25 @@ jobs:
     with:
       app: games
 
+  # Each engine a pull request changes, on its own, as a release builds it.
+  ports:
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.ports != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        port: ${{ fromJSON(needs.changes.outputs.ports) }}
+    name: ${{ matrix.port }}
+    uses: sente-os/packages/.github/workflows/build.yml@main
+    with:
+      app: games
+      port: ${{ matrix.port }}
+
   # The one check GitHub requires: it passes when every job above passed or
-  # was skipped, as all are for a change to an engine or documents alone.
+  # was skipped, as all are for a change to documents alone.
   check:
     if: always()
-    needs: [changes, test, haiku]
+    needs: [changes, test, haiku, ports]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

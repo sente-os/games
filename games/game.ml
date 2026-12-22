@@ -16,7 +16,7 @@ type native = {
   cover : string option;
   background : string option;
   logo : string option;
-  screenshots : string list;
+  screenshots : string option list;
   run : run option;
 }
 

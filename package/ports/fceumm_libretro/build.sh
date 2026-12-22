@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=fceumm_libretro VERSION=20261122 REVISION=1
+NAME=fceumm_libretro VERSION=20261122 REVISION=2
 SUMMARY="An NES emulator, as a libretro core"
 DESCRIPTION="Emulates the NES, the Famicom and their clones, such as the Dendy, \
 for a libretro frontend such as Games."

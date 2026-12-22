@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=corsixth VERSION=0.69.2 REVISION=4
+NAME=corsixth VERSION=0.69.2 REVISION=5
 SUMMARY="An open engine for Theme Hospital"
 DESCRIPTION="Plays Theme Hospital, the hospital-building game, from the files of \
 an installed copy: in a window or full screen, at any resolution. A game of \

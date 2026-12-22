@@ -132,7 +132,7 @@ let game ~folder ~programs package =
                  screenshots =
                    Option.fold ~none:[]
                      ~some:(fun (p : page) ->
-                       List.filter_map (fun s -> picture (Some s)) p.screenshots)
+                       List.map (fun s -> picture (Some s)) p.screenshots)
                      page;
                  run;
                };
@@ -147,7 +147,7 @@ let game ~folder ~programs package =
                    ~some:(fun (y, m, d) ->
                      Printf.sprintf "%04d-%02d-%02d" y m d)
                    p.released);
-           description = text (fun p -> p.description);
+           description = String.trim (text (fun p -> p.description));
          }
           : Game.t)
 

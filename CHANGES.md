@@ -1,6 +1,8 @@
 # Changes
 
-## Unreleased
+## 0.6.3 (2026-12-22)
+
+PC games play with no repository, and screenshots fill a game's page.
 
 ### New
 
@@ -11,8 +13,18 @@
 
 ### Changed
 
+- The package names its repository on GitHub as its homepage first, which
+  HaikuDepot links to, and getsente.io second.
 - A PC game's page says Engine version where it is played on an engine of
   another name, as Commandos is on Lovat, and Version where it is not.
+
+### Fixed
+
+- Screenshots on a game's page grow and shrink with the window and fill the
+  width they are given, where they kept one size and left a gap beside them.
+  Each appears in its place, and moves none of the others.
+- A game's details stand as far from its description as a package's do in
+  Bento, and no empty line parts the description from the screenshots.
 
 ## 0.6.2 (2026-12-21)
 

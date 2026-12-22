@@ -28,7 +28,8 @@ type native = {
   cover : string option;  (** Its pictures' paths, those it has. *)
   background : string option;
   logo : string option;
-  screenshots : string list;
+  screenshots : string option list;
+      (** In order: none in the place of one that is not here yet. *)
   run : run option;  (** How to start it, once its package is installed. *)
 }
 

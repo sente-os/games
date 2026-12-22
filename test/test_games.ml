@@ -368,7 +368,8 @@ let catalogue () =
      screenshots = [\"screenshot-1.jpg\", \"missing.jpg\"]\n\
      description = \"\"\"\n\
      A city.\n\
-     Rome.\"\"\"\n";
+     Rome.\n\
+     \"\"\"\n";
   List.iter
     (fun name -> write (Filename.concat dir ("julius/" ^ name)) "")
     [ "cover.jpg"; "logo.png"; "screenshot-1.jpg" ];
@@ -385,8 +386,9 @@ let catalogue () =
         (Some (Filename.concat dir "julius/cover.jpg"))
         n.cover;
       Alcotest.check opt_string "no background" None n.background;
-      Alcotest.check strings "the screenshots that are there"
-        [ Filename.concat dir "julius/screenshot-1.jpg" ]
+      Alcotest.(check (list (option string)))
+        "its screenshots, and a place for the one not here"
+        [ Some (Filename.concat dir "julius/screenshot-1.jpg"); None ]
         n.screenshots;
       Alcotest.check Alcotest.bool "no run while it is not installed" true
         (Option.is_none n.run);
