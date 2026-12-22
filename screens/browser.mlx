@@ -1308,7 +1308,7 @@ let game_page m ~(game : G.Game.t option R.accessor) ~on_play ~on_remove =
         <Label truncate=true>(state ())</Label>
         <Glue />
       </Row>
-      <Wrap spacing=(Ems 2.5)>
+      <Wrap spacing=(Ems 2.)>
         <Column>
           <Paragraph>
             (field (fun g ->
@@ -1545,7 +1545,7 @@ let settings_window m ~emulator ~set_emulator ~close =
                   </Button>
                 </Row>
                 <Separator />
-                <Row spacing=(Ems 2.5)>
+                <Row spacing=(Ems 2.)>
                   <Column>
                     <Paragraph>
                       (match package () with
