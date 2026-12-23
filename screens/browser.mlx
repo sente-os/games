@@ -1814,11 +1814,7 @@ let window m ~program =
          (List.filter (fun c -> not (is_hidden m c)) G.Console.all)
     @ [ entry (picture "native.hvif") "PC games" (R.get m.native) Native ]
   in
-  let search =
-    <Frame width=(Exactly 19.)>
-      <Text_field label="Search:" text=(R.get query) on_change=on_search />
-    </Frame>
-  in
+  let search = <Search text=(R.get query) on_change=on_search /> in
   let can step () = Option.is_some (step (R.get places)) in
   let toolbar =
     <Navigator>
@@ -1907,7 +1903,6 @@ let window m ~program =
     size=(60., 40.)
     document=true
     margin=No_spacing
-    toolbar
     shortcuts
     menus=[ library_menu ]
     on_settings=(fun () ->
@@ -1930,6 +1925,7 @@ let window m ~program =
     on_close=App.quit>
     <Row spacing=No_spacing>
       <Sidebar
+        resizable=true
         lines=(lines ())
         selected=(fun s -> same_source s (source ()))
         on_select=(fun source -> go { source; page = None })
@@ -1949,8 +1945,8 @@ let window m ~program =
                           ];
                         ])
       />
-      <Separator />
       <Column spacing=No_spacing>
+        toolbar
         <Pages shown=(match (place ()).page with None -> 0 | Some _ -> 1)>
           grid page_view
         </Pages>

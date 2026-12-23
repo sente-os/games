@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=games VERSION=0.6.3 REVISION=1
+NAME=games VERSION=0.6.4 REVISION=1
 SUMMARY="A game library and launcher"
 DESCRIPTION="Browse and play console and PC games from one library. See \
 their covers, descriptions and screenshots, set up the keyboard or a \

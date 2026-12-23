@@ -24,9 +24,9 @@ val make :
   ?empty:empty Guitype.Reactive.accessor ->
   unit ->
   Guitype.View.t
-(** The covers in as many columns as fit, a fixed gap apart from the left, as
-    Tracker's icons are, what is left over on the right. They are no narrower
-    than [narrowest] ems and no wider than [widest], three and seven columns of
+(** The covers in as many columns as fit, a fixed gap apart, each grown until
+    they fill the width, however many there are. The shelf is no narrower than
+    [narrowest] ems and no wider than [widest], three and seven columns of
     covers of [aspect] unless given: a window whose pages have covers of several
     shapes gives each page the same two. *)
 
@@ -38,3 +38,9 @@ val narrowest : float -> float
 
 val widest : float -> float
 (** How wide seven columns of covers of the shape are, in ems. *)
+
+val frame :
+  aspect:float -> width:float -> em:float -> int -> Guitype.Drawing.rect
+(** Where the picture of the cover at that place, counting from 0, is on a shelf
+    [width] pixels wide with an em of [em] pixels, its covers with no caption.
+*)

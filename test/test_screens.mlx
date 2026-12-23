@@ -510,19 +510,19 @@ let nothing_disabled =
 
 let searches =
   test "a search finds titles, in any case" ~library:two (fun t _ ->
-      Headless.edit t ~label:"Search:" " CONT ";
+      Headless.edit t ~label:"Search" " CONT ";
       shows t "Contra";
       hides t "Sonic";
       hides t "Solitaire";
-      Headless.edit t ~label:"Search:" "zelda";
+      Headless.edit t ~label:"Search" "zelda";
       shows t "No game's title has “zelda” in it.";
       Headless.select t "NES (1)";
       shows t "No NES game's title has “zelda” in it.";
-      Headless.edit t ~label:"Search:" "";
+      Headless.edit t ~label:"Search" "";
       shows t "Contra";
       Headless.double_press t "Contra";
       shows t "Two commandos.";
-      Headless.edit t ~label:"Search:" "con";
+      Headless.edit t ~label:"Search" "con";
       hides t "Two commandos.")
 
 let goes_back =
