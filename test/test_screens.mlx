@@ -27,6 +27,7 @@ type computer = {
   mutable fails : string option;  (** Why whatever is asked for fails. *)
   mutable trash_fails : string option;
   mutable during : (P.progress -> unit) -> unit;  (** A change, going on. *)
+  mutable reading : unit -> unit;  (** What is installed, being read. *)
   mutable pictures : bool;  (** Whether the web has any. *)
   mutable piece : G.Downloads.get;
   mutable unpacker : string option;  (** The program, once installed. *)
@@ -150,6 +151,7 @@ let computer root clock =
       fails = None;
       trash_fails = None;
       during = (fun _on_progress -> ());
+      reading = ignore;
       pictures = false;
       piece = (fun ~url:_ ~offset:_ ~length:_ _write -> Error (`Refused "no"));
       unpacker = None;
@@ -250,7 +252,10 @@ let this c : Computer.t =
     packages =
       {
         repositories = (fun () -> Ok (repositories c));
-        installed = (fun () -> Ok (installed c));
+        installed =
+          (fun () ->
+            c.reading ();
+            Ok (installed c));
         change = change c;
         refresh = (fun _name -> Ok ());
         add_repository =
@@ -1211,8 +1216,10 @@ let menu_of_console =
       Headless.menu_on t "NES (1)";
       Headless.press t "Uninstall FCEUmm";
       shows t "Uninstall FCEUmm?";
+      c.reading <- (fun () -> Thread.delay 0.05);
       Headless.press t "Uninstall";
       did t c [ "uninstall fceumm_libretro" ];
+      hides t "Uninstalling FCEUmm";
       Headless.select t "NES (1)";
       Headless.menu_on t "NES (1)";
       shows t "Install FCEUmm";

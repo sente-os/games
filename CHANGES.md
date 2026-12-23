@@ -14,6 +14,11 @@ The sidebar can be dragged, and covers fill the width.
   right.
 - The search has a magnifying glass and a hint in it, in place of a label.
 
+### Fixed
+
+- A console's menu no longer offers, for a moment, to uninstall an emulator that
+  has just been uninstalled.
+
 ## 0.6.3 (2026-12-22)
 
 PC games play with no repository, and screenshots fill a game's page.
