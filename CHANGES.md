@@ -1,5 +1,16 @@
 # Changes
 
+## 0.6.5 (2026-12-24)
+
+Games installs on the newest air/OS again.
+
+### Fixed
+
+- An emulator or a game installs, updates and uninstalls on the newest air/OS,
+  where Games crashed. It needs air/OS of 24 December 2026 or newer.
+- Games stays open once a game is installed. It closed as it gave the game its
+  cover.
+
 ## 0.6.4 (2026-12-24)
 
 The sidebar can be dragged, and covers fill the width.

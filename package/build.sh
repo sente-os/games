@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=games VERSION=0.6.4 REVISION=1
+NAME=games VERSION=0.6.5 REVISION=1
 SUMMARY="A game library and launcher"
 DESCRIPTION="Games is the home for everything you play on Haiku. Install free \
 games, play a growing list of PC classics from your own copies, and keep your \
@@ -41,4 +41,6 @@ echo "https://pkg.getsente.io/$REPOSITORY" > "$STAGE$PREFIX/data/Games/repositor
 deskbar_menu Games
 # The emulators are packages of their own (ports/), released beside Games and
 # installed from its library.
-create_package
+# It installs through Package Kit's private classes, whose layout is the
+# system's it is built against: an older one refuses it.
+create_package "haiku >= $(cat $PREFIX/lib/haiku_version)"
