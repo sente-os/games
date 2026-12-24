@@ -2,11 +2,9 @@
 
 **A game library and launcher for [Haiku](https://www.haiku-os.org).**
 
-Games puts your console and PC games on one shelf. Mega Drive, Master System,
-Game Gear, NES and Nintendo 64 games stand beside PC classics, each with its
-cover and screenshots. Play console games with the keyboard or a gamepad, every
-button set the way you like. If one needs an emulator, you can install it from
-the game's page.
+Games is the home for everything you play on Haiku. Install free games, play a
+growing list of PC classics from your own copies, and keep your console games in
+the same library.
 
 [![ci](https://img.shields.io/github/actions/workflow/status/sente-os/games/ci.yml?branch=main&label=ci)](https://github.com/sente-os/games/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/sente-os/games?label=release)](https://github.com/sente-os/games/releases)
@@ -17,6 +15,7 @@ the game's page.
 
 ## Features
 
+- **Your console games too**: Mega Drive, Master System, Game Gear, NES and Nintendo 64 games, each with its cover and screenshots. If one needs an emulator, you can install it from the game's page.
 - **Free games to start with**: OpenTTD and Solitaire are ready to play once installed, and Xonotic downloads the rest of itself the first time.
 - **The classics you own**: bring your copy of Half-Life, Diablo II, Heroes of Might and Magic III or Commandos, and play it on Haiku.
 - **Straight from the installer**: give Games the installer you downloaded from GOG, and it takes the game's files out for you.

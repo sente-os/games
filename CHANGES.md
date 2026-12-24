@@ -1,6 +1,6 @@
 # Changes
 
-## 0.6.4 (2026-12-23)
+## 0.6.4 (2026-12-24)
 
 The sidebar can be dragged, and covers fill the width.
 
@@ -13,11 +13,15 @@ The sidebar can be dragged, and covers fill the width.
 - Covers grow with the window and fill its width, with no empty strip on the
   right.
 - The search has a magnifying glass and a hint in it, in place of a label.
+- Its description in Bento and HaikuDepot is the one on its page at
+  getsente.io.
 
 ### Fixed
 
 - A console's menu no longer offers, for a moment, to uninstall an emulator that
   has just been uninstalled.
+- A game's page can be used at once after Cancel in the question whether to
+  uninstall it.
 
 ## 0.6.3 (2026-12-22)
 

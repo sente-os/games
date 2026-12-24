@@ -790,6 +790,7 @@ let uninstalls =
       Headless.press t "OK";
       c.running <- [];
       c.done_ <- [];
+      c.reading <- (fun () -> Thread.delay 0.05);
       Headless.press t "Uninstall";
       shows t "Uninstall Solitaire?";
       Headless.press t "Cancel";

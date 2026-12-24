@@ -525,7 +525,9 @@ let change ?(from = Library) m ~package ~title change ~confirm =
                  else Checking)
           | Applying -> at Applying)
       in
-      reload m;
+      (match result with
+      | Ok () | Error (`Package_kit _) -> reload m
+      | Error `Declined -> ());
       R.set m.set_changing None;
       match result with
       | Ok () -> true

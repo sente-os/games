@@ -1,9 +1,9 @@
 #!/bin/bash
 NAME=games VERSION=0.6.4 REVISION=1
 SUMMARY="A game library and launcher"
-DESCRIPTION="Browse and play console and PC games from one library. See \
-their covers, descriptions and screenshots, set up the keyboard or a \
-gamepad, and install the emulators you need."
+DESCRIPTION="Games is the home for everything you play on Haiku. Install free \
+games, play a growing list of PC classics from your own copies, and keep your \
+console games in the same library."
 LICENSE="MIT;MPL v2.0" COPYRIGHT="2026 Sente"
 HOMEPAGE="https://github.com/sente-os/games https://getsente.io"
 . "$(dirname "$0")/../lib.sh"

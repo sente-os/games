@@ -18,4 +18,5 @@ jobs:
     with:
       app: games
       port: ${{ inputs.port }}
-    secrets: inherit
+    secrets:
+      REGISTRY_APP_PRIVATE_KEY: ${{ secrets.REGISTRY_APP_PRIVATE_KEY }}
