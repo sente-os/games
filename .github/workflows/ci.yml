@@ -18,6 +18,7 @@ concurrency:
 jobs:
   changes:
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     outputs:
       games: ${{ steps.changed.outputs.games }}
       ports: ${{ steps.changed.outputs.ports }}
