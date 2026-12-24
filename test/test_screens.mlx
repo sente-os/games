@@ -27,6 +27,7 @@ type computer = {
   mutable fails : string option;  (** Why whatever is asked for fails. *)
   mutable trash_fails : string option;
   mutable during : (P.progress -> unit) -> unit;  (** A change, going on. *)
+  mutable reading : unit -> unit;  (** What is installed, being read. *)
   mutable pictures : bool;  (** Whether the web has any. *)
   mutable piece : G.Downloads.get;
   mutable unpacker : string option;  (** The program, once installed. *)
@@ -150,6 +151,7 @@ let computer root clock =
       fails = None;
       trash_fails = None;
       during = (fun _on_progress -> ());
+      reading = ignore;
       pictures = false;
       piece = (fun ~url:_ ~offset:_ ~length:_ _write -> Error (`Refused "no"));
       unpacker = None;
@@ -250,7 +252,10 @@ let this c : Computer.t =
     packages =
       {
         repositories = (fun () -> Ok (repositories c));
-        installed = (fun () -> Ok (installed c));
+        installed =
+          (fun () ->
+            c.reading ();
+            Ok (installed c));
         change = change c;
         refresh = (fun _name -> Ok ());
         add_repository =
@@ -510,19 +515,19 @@ let nothing_disabled =
 
 let searches =
   test "a search finds titles, in any case" ~library:two (fun t _ ->
-      Headless.edit t ~label:"Search:" " CONT ";
+      Headless.edit t ~label:"Search" " CONT ";
       shows t "Contra";
       hides t "Sonic";
       hides t "Solitaire";
-      Headless.edit t ~label:"Search:" "zelda";
+      Headless.edit t ~label:"Search" "zelda";
       shows t "No game's title has “zelda” in it.";
       Headless.select t "NES (1)";
       shows t "No NES game's title has “zelda” in it.";
-      Headless.edit t ~label:"Search:" "";
+      Headless.edit t ~label:"Search" "";
       shows t "Contra";
       Headless.double_press t "Contra";
       shows t "Two commandos.";
-      Headless.edit t ~label:"Search:" "con";
+      Headless.edit t ~label:"Search" "con";
       hides t "Two commandos.")
 
 let goes_back =
@@ -785,6 +790,7 @@ let uninstalls =
       Headless.press t "OK";
       c.running <- [];
       c.done_ <- [];
+      c.reading <- (fun () -> Thread.delay 0.05);
       Headless.press t "Uninstall";
       shows t "Uninstall Solitaire?";
       Headless.press t "Cancel";
@@ -1211,8 +1217,10 @@ let menu_of_console =
       Headless.menu_on t "NES (1)";
       Headless.press t "Uninstall FCEUmm";
       shows t "Uninstall FCEUmm?";
+      c.reading <- (fun () -> Thread.delay 0.05);
       Headless.press t "Uninstall";
       did t c [ "uninstall fceumm_libretro" ];
+      hides t "Uninstalling FCEUmm";
       Headless.select t "NES (1)";
       Headless.menu_on t "NES (1)";
       shows t "Install FCEUmm";

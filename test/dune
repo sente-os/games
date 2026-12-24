@@ -28,6 +28,7 @@
  (name test_screens)
  (modules test_screens)
  (libraries
+  threads.posix
   games
   games_screens
   guitype

@@ -1,9 +1,10 @@
 #!/bin/bash
 NAME=lovat VERSION=0.2.0 REVISION=2
-SUMMARY="A Commandos: Behind Enemy Lines engine"
-DESCRIPTION="Plays Commandos: Behind Enemy Lines, with its training, films and \
-saved games, from the files of an installed copy: in a window or full screen. A \
-game of Games', which starts it with the files it copied into its own folder."
+SUMMARY="A Commandos engine"
+DESCRIPTION="Lovat is here to play the original Commandos on Haiku, in full \
+and as you remember it. The whole campaign of Behind Enemy Lines is there. \
+Beyond the Call of Duty, which ran on the same engine, cannot be played yet. \
+You need the game's files from your own copy, which GOG still sells."
 LICENSE="MIT" COPYRIGHT="2026 Sente"
 HOMEPAGE="https://getsente.io"
 . "$(dirname "$0")/../lib.sh"

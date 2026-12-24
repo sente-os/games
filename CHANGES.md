@@ -1,5 +1,28 @@
 # Changes
 
+## 0.6.4 (2026-12-24)
+
+The sidebar can be dragged, and covers fill the width.
+
+### Changed
+
+- The library's sidebar can be made wider or narrower by the dotted line
+  beside it. Made too narrow for names, it folds to its icons, with a button
+  on top to open it again. It is as tall as the window, with the bar over the
+  page alone.
+- Covers grow with the window and fill its width, with no empty strip on the
+  right.
+- The search has a magnifying glass and a hint in it, in place of a label.
+- Its description in Bento and HaikuDepot is the one on its page at
+  getsente.io.
+
+### Fixed
+
+- A console's menu no longer offers, for a moment, to uninstall an emulator that
+  has just been uninstalled.
+- A game's page can be used at once after Cancel in the question whether to
+  uninstall it.
+
 ## 0.6.3 (2026-12-22)
 
 PC games play with no repository, and screenshots fill a game's page.
@@ -13,8 +36,7 @@ PC games play with no repository, and screenshots fill a game's page.
 
 ### Changed
 
-- The package names its repository on GitHub as its homepage first, which
-  HaikuDepot links to, and getsente.io second.
+- Games' link in HaikuDepot opens its page on GitHub, where its source is.
 - A PC game's page says Engine version where it is played on an engine of
   another name, as Commandos is on Lovat, and Version where it is not.
 
@@ -47,7 +69,7 @@ A game's page shows its version, and where to buy it.
 
 ## 0.6.1 (2026-12-21)
 
-Text sits where it should, and a system with no folder for settings is told of.
+Text stands in the middle of buttons and fields, whatever its font.
 
 ### Fixed
 
