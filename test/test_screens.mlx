@@ -361,6 +361,8 @@ let this c : Computer.t =
         reveal = (fun path -> Ok (note c ("reveal " ^ Filename.basename path)));
         set_cover =
           (fun path ~picture:_ ->
+            (* As a thumbnail is drawn, in a thread of its own. *)
+            Eio.Fiber.yield ();
             c.covers <- Filename.basename path :: c.covers);
       };
     notify = (fun ~id:_ text -> note c ("notify " ^ text));

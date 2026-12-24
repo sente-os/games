@@ -56,21 +56,21 @@ let write_attributes (g : G.Game.t) =
    game has its ROM: a game's type and attributes, its program's icon and
    its package's name, so Tracker's Find and Spotty find it by its title
    and opening it plays it. The files of games no longer installed go. *)
-let publish_installed (c : Computer.t) ~installed (native : G.Game.t list) =
+let publish_installed (c : Computer.t) (installed : G.Game.t list) =
   let f = c.folders in
   let wanted =
     List.filter_map
       (fun (g : G.Game.t) ->
         match g.kind with
-        | Native n when installed n ->
+        | Native n ->
             let name =
               String.map
                 (fun c -> if Char.equal c '/' then '-' else c)
                 (G.Game.title g)
             in
             Some (Filename.concat f.installed name, g, n)
-        | Native _ | Console _ -> None)
-      native
+        | Console _ -> None)
+      installed
   in
   let current =
     match Sys.readdir f.installed with
@@ -2055,7 +2055,13 @@ let make (computer : Computer.t) ~program ~library:{ games; moved } () =
           | g :: _, _ -> play m g
           | [], lost -> tell_not_added paths ~found:[] ~lost));
   R.create_effect (fun () ->
-      publish_installed computer ~installed:(installed m) (R.get native));
+      let active =
+        List.filter
+          (fun (g : G.Game.t) ->
+            match g.kind with Native n -> installed m n | Console _ -> false)
+          (R.get native)
+      in
+      App.fork (fun () -> publish_installed computer active));
   (* The covers fetched before Games made them its games' thumbnails. *)
   let covered = R.get library in
   App.fork (fun () ->
